@@ -92,3 +92,15 @@ The existing training pipeline uses a stratified random split. Validate generali
 ## Deployment limits
 
 Use one Node instance. Presence and socket revocation are local to that instance. Cross-instance messaging, distributed rate limiting, email verification, MFA, recovery, live sensor streaming, production secret management and externally validated models remain future work. Before sharing over the internet, provision TLS with WebSocket forwarding, authenticated database access, monitoring and backups. Configure a separate Phase 2 database for all users.
+
+### Browser smoke test
+
+Run this against a disposable local instance. The test registers two users in separate browser contexts, checks shared presence, runs a lab simulation and verifies that a viewer receives a note without editing access. It leaves that organization and its test data in the local database.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+TEST_PORT=8080 python tests/team_browser.py
+```
+
+Set CHROMIUM_PATH to use an existing Chromium binary. For Docker builds behind a TLS-inspecting proxy, the optional BuildKit secret npm_ca accepts a trusted PEM certificate for npm installation only.
