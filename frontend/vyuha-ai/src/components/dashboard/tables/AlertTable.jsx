@@ -1,4 +1,3 @@
-import React from "react";
 import Badge from "../../common/Badge";
 import Button from "../../common/Button";
 import { MdSecurity, MdCheckCircle, MdVisibility } from "react-icons/md";
@@ -69,7 +68,7 @@ function AlertTable({ alerts, loading, onResolve, onInspect }) {
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-100 truncate">
-                          {alert.alertType?.replaceAll("_", " ")}
+                          {alert.isSimulated && "Lab · "}{alert.alertType?.replaceAll("_", " ")}
                         </p>
                         <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
                           {alert.description}
@@ -119,7 +118,7 @@ function AlertTable({ alerts, loading, onResolve, onInspect }) {
                         </button>
                       )}
 
-                      {isOpen ? (
+                      {isOpen && !onResolve ? null : isOpen ? (
                         <Button
                           variant="primary"
                           size="sm"

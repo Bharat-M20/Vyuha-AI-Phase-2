@@ -1,3 +1,6 @@
+import events from "./modules/events/events.js";
+import helmet from "helmet";
+import auth from "./middleware/authMiddleware.js";
 import express from "express";
 import cors from "cors";
 
@@ -9,9 +12,10 @@ import aiAnalystRoutes from "./modules/aiAnalyst/routes/aiAnalystRoutes.js";
 import simulationRoutes from "./modules/simulation/routes/simulationRoutes.js";
 
 const app = express();
+app.use(helmet());
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
     credentials: true,
   }),
 );
@@ -22,9 +26,31 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/events", auth, events);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/alerts", alertRoutes);
 app.use("/api/incidents", incidentRoutes);
-app.use("/api/ai-analyst", aiAnalystRoutes);
-app.use("/api/simulation",simulationRoutes);
+app.use("/api/ai-analyst", auth, aiAnalystRoutes);
+app.use("/api/simulation", simulationRoutes);
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status =
+    err.code === 11000
+      ? 409
+      : err.name === "CastError" || err.name === "ValidationError"
+        ? 400
+        : err.status || 500;
+  if (status >= 500) console.error(err.name, req.path);
+  res
+    .status(status)
+    .json({
+      success: false,
+      message:
+        status === 409
+          ? "Already registered"
+          : status === 400
+            ? "Invalid request"
+            : "Request failed",
+    });
+});
 export default app;

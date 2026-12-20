@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   MdEmail,
@@ -12,7 +12,6 @@ import {
 import { FaShieldAlt } from "react-icons/fa";
 import api from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
-import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 
 function LoginPage() {
@@ -43,9 +42,6 @@ function LoginPage() {
 
       login(response.data.token, response.data.user);
 
-      localStorage.setItem("role", response.data.user.role);
-      localStorage.setItem("user", JSON.stringify(response.data.user));
-
       setEmail("");
       setPassword("");
 
@@ -57,18 +53,6 @@ function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoAdmin = () => {
-    setEmail("admin@vyuha.ai");
-    setPassword("admin123");
-    setErrorMessage("");
-  };
-
-  const fillDemoUser = () => {
-    setEmail("analyst@vyuha.ai");
-    setPassword("analyst123");
-    setErrorMessage("");
   };
 
   return (
@@ -107,7 +91,7 @@ function LoginPage() {
           </h2>
 
           <p className="text-sm text-slate-400 leading-relaxed">
-            Continuous network flow telemetry, machine learning anomaly classification (CICIDS2017), and automated containment playbooks protecting enterprise workloads.
+            Review sensor alerts, assign incidents and share investigation notes with your security team.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2 text-xs text-slate-300">
@@ -152,29 +136,6 @@ function LoginPage() {
               <p className="text-xs text-slate-400 mt-1">
                 Enter your credentials to access the SOC operations platform
               </p>
-            </div>
-          </div>
-
-          {/* Quick Demo Credentials Autofill */}
-          <div className="mt-5 p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
-            <p className="text-[11px] text-slate-400 font-medium">
-              Quick Demo Access:
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={fillDemoAdmin}
-                className="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700/80 text-slate-200 text-xs font-medium transition cursor-pointer"
-              >
-                Admin (Full Access)
-              </button>
-              <button
-                type="button"
-                onClick={fillDemoUser}
-                className="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700/80 text-slate-200 text-xs font-medium transition cursor-pointer"
-              >
-                Analyst (Triage)
-              </button>
             </div>
           </div>
 

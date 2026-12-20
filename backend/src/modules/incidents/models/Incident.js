@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const incidentSchema = new mongoose.Schema(
   {
+    organizationId: {
+      type: mongoose.ObjectId,
+      required: true,
+      ref: "Organization",
+    },
+    isSimulated: { type: Boolean, default: false },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -23,6 +29,15 @@ const incidentSchema = new mongoose.Schema(
       required: true,
     },
 
+    assigneeId: { type: mongoose.ObjectId, ref: "User" },
+    notes: [
+      {
+        author: String,
+        authorId: mongoose.ObjectId,
+        body: String,
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     responseAction: {
       type: String,
       default: "",
@@ -36,12 +51,10 @@ const incidentSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
-const Incident = mongoose.model(
-  "Incident",
-  incidentSchema
-);
+incidentSchema.index({ organizationId: 1, createdAt: -1 });
+const Incident = mongoose.model("Incident", incidentSchema);
 
 export default Incident;

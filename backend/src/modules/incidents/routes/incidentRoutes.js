@@ -4,22 +4,25 @@ import authMiddleware from "../../../middleware/authMiddleware.js";
 
 import {
   getAllIncidents,
+  collaborate,
   resolveIncident,
 } from "../controllers/incidentController.js";
 
 const router = express.Router();
 
-router.get(
-  "/",
-  authMiddleware,
-  getAllIncidents
-);
+router.get("/", authMiddleware, getAllIncidents);
 
 router.put(
   "/:id/resolve",
   authMiddleware,
-  roleMiddleware("admin"),
-  resolveIncident
+  roleMiddleware("admin", "analyst"),
+  resolveIncident,
 );
 
+router.patch(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin", "analyst"),
+  collaborate,
+);
 export default router;

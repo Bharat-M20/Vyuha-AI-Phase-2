@@ -32,6 +32,7 @@ const organizationSchema = new mongoose.Schema(
       type: [String],
       default: ["*"],
     },
+    labLocked: { type: Boolean, default: false },
     policyConfig: {
       autoLockOnBruteForce: {
         type: Boolean,
@@ -50,7 +51,7 @@ const organizationSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 const Organization = mongoose.model("Organization", organizationSchema);

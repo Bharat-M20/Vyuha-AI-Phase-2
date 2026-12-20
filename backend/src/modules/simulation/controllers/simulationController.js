@@ -1,214 +1,33 @@
-import User from "../../auth/models/User.js";
-
 import {
+  labUser,
   simulateBruteForceAttack,
   simulatePortScan,
   resetTestUser,
 } from "../services/simulationService.js";
 
+export async function getTestUsers(req, res) {
+  res.json({ success: true, users: [await labUser(req.user.organizationId)] });
+}
 
-/*
-  ==========================================
-  GET TEST USERS
-  ==========================================
-*/
-
-export const getTestUsers = async (
-  req,
-  res
-) => {
-  try {
-
-    const users = await User.find({
-      role: "user",
-    })
-      .select(
-        "_id name email status failedLoginAttempts"
-      )
-      .sort({
-        name: 1,
-      });
-
-    res.status(200).json({
-      success: true,
-      users,
-    });
-
-  } catch (error) {
-
-    console.error(
-      "Get Simulation Users Error:",
-      error
-    );
-
-    res.status(500).json({
-      success: false,
-      message: "Server Error",
-    });
-  }
-};
-
-
-/*
-  ==========================================
-  BRUTE FORCE SIMULATION
-  ==========================================
-*/
-
-export const runBruteForceSimulation =
-  async (req, res) => {
-
+function run(simulate) {
+  return async (req, res) => {
+    const { organizationId, userId } = req.user;
+    if (req.body?.targetUserId !== String(organizationId))
+      return res.status(404).json({ message: "Unknown lab account" });
     try {
-
-      const {
-        targetUserId,
-      } = req.body;
-
-      if (!targetUserId) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Target user is required",
-        });
-      }
-
-      const result =
-        await simulateBruteForceAttack({
-          targetUserId,
-          ipAddress: req.ip,
-        });
-
-      res.status(200).json({
-        success: true,
-
-        message:
-          "Brute-force simulation completed",
-
-        result,
+      const result = await simulate({
+        organizationId,
+        userId,
+        ipAddress: req.ip,
       });
-
+      res.json({ success: true, result });
     } catch (error) {
-
-      console.error(
-        "Brute Force Simulation Error:",
-        error
-      );
-
-      const statusCode =
-        error.message.includes(
-          "already locked"
-        )
-          ? 409
-          : error.message.includes(
-              "not found"
-            )
-          ? 404
-          : 500;
-
-      res.status(statusCode).json({
-        success: false,
-        message:
-          error.message ||
-          "Simulation failed",
-      });
+      if (error.message.includes("already locked"))
+        return res.status(409).json({ message: error.message });
+      throw error;
     }
   };
-
-
-/*
-  ==========================================
-  PORT SCAN SIMULATION
-  ==========================================
-*/
-
-export const runPortScanSimulation =
-  async (req, res) => {
-
-    try {
-
-      const {
-        targetUserId,
-      } = req.body;
-
-      if (!targetUserId) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Target user is required",
-        });
-      }
-
-      const result =
-        await simulatePortScan({
-          targetUserId,
-          ipAddress: req.ip,
-        });
-
-      res.status(200).json({
-        success: true,
-
-        message:
-          "Port scan simulation completed",
-
-        result,
-      });
-
-    } catch (error) {
-
-      console.error(
-        "Port Scan Simulation Error:",
-        error
-      );
-
-      const statusCode =
-        error.message.includes(
-          "not found"
-        )
-          ? 404
-          : 500;
-
-      res.status(statusCode).json({
-        success: false,
-        message:
-          error.message ||
-          "Simulation failed",
-      });
-    }
-  };
-
-  export const runResetTestUser = async (
-    req,
-    res
-  ) => {
-    try {
-      const { targetUserId } = req.body;
-
-      if (!targetUserId) {
-        return res.status(400).json({
-          success: false,
-          message: "Target user is required",
-        });
-      }
-
-      const result = await resetTestUser({
-        targetUserId,
-      });
-
-      res.status(200).json({
-        success: true,
-        message: "Test account reset successfully",
-        result,
-      });
-    } catch (error) {
-      console.error(
-        "Reset Test User Error:",
-        error
-      );
-
-      res.status(500).json({
-        success: false,
-        message:
-          error.message || "Reset failed",
-      });
-    }
-  };
+}
+export const runBruteForceSimulation = run(simulateBruteForceAttack);
+export const runPortScanSimulation = run(simulatePortScan);
+export const runResetTestUser = run(resetTestUser);

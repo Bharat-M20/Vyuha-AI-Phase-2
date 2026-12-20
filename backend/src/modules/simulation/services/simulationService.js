@@ -1,9 +1,8 @@
-import User from "../../auth/models/User.js";
+import Organization from "../../auth/models/Organization.js";
 
 import { createAlert } from "../../alerts/services/alertService.js";
 import { createIncident } from "../../incidents/services/incidentService.js";
 import { createLog } from "../../logs/services/logService.js";
-
 
 /*
   ==========================================
@@ -12,25 +11,19 @@ import { createLog } from "../../logs/services/logService.js";
 */
 
 export const simulateBruteForceAttack = async ({
-  targetUserId,
+  organizationId,
+  userId,
   ipAddress,
 }) => {
+  const user = await labUser(organizationId);
 
-  const user = await User.findOne({
-    _id: targetUserId,
-    role: "user",
-  });
-
-  if (!user) {
-    throw new Error(
-      "Target test user not found"
-    );
-  }
-
-  if (user.status === "locked") {
-    throw new Error(
-      "Target user account is already locked"
-    );
+  if (
+    !(await Organization.findOneAndUpdate(
+      { _id: organizationId, labLocked: { $ne: true } },
+      { $set: { labLocked: true } },
+    ))
+  ) {
+    throw new Error("Target user account is already locked");
   }
 
   /*
@@ -40,22 +33,20 @@ export const simulateBruteForceAttack = async ({
   user.failedLoginAttempts = 5;
   user.status = "locked";
 
-  await user.save();
-
   /*
     Create HIGH security alert.
   */
 
   const alert = await createAlert({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    alertType:
-      "BRUTE_FORCE_ATTEMPT",
+    alertType: "BRUTE_FORCE_ATTEMPT",
 
     severity: "HIGH",
 
-    description:
-      `Simulated brute-force attack detected against ${user.email}`,
+    description: `Simulated brute-force attack detected against ${user.email}`,
   });
 
   /*
@@ -63,18 +54,17 @@ export const simulateBruteForceAttack = async ({
   */
 
   const incident = await createIncident({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    incidentType:
-      "ACCOUNT_LOCKED",
+    incidentType: "ACCOUNT_LOCKED",
 
     severity: "HIGH",
 
-    description:
-      `Account ${user.email} automatically locked after simulated brute-force activity`,
+    description: `Account ${user.email} automatically locked after simulated brute-force activity`,
 
-    responseAction:
-      "Account automatically locked by Vyuha AI",
+    responseAction: "Account automatically locked by Vyuha AI",
   });
 
   /*
@@ -82,17 +72,17 @@ export const simulateBruteForceAttack = async ({
   */
 
   await createLog({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    action:
-      "BRUTE_FORCE_SIMULATION",
+    action: "BRUTE_FORCE_SIMULATION",
 
     ipAddress,
 
     status: "SUCCESS",
 
-    details:
-      `Admin simulated brute-force attack against ${user.email}`,
+    details: `Operator simulated brute-force attack against ${user.email}`,
   });
 
   return {
@@ -120,7 +110,6 @@ export const simulateBruteForceAttack = async ({
   };
 };
 
-
 /*
   ==========================================
   PORT SCAN SIMULATION
@@ -128,20 +117,11 @@ export const simulateBruteForceAttack = async ({
 */
 
 export const simulatePortScan = async ({
-  targetUserId,
+  organizationId,
+  userId,
   ipAddress,
 }) => {
-
-  const user = await User.findOne({
-    _id: targetUserId,
-    role: "user",
-  });
-
-  if (!user) {
-    throw new Error(
-      "Target test user not found"
-    );
-  }
+  const user = await labUser(organizationId);
 
   /*
     Synthetic ports used for the simulation.
@@ -150,19 +130,7 @@ export const simulatePortScan = async ({
   */
 
   const scannedPorts = [
-    21,
-    22,
-    23,
-    25,
-    53,
-    80,
-    110,
-    139,
-    443,
-    445,
-    3306,
-    5432,
-    8080,
+    21, 22, 23, 25, 53, 80, 110, 139, 443, 445, 3306, 5432, 8080,
   ];
 
   /*
@@ -170,15 +138,15 @@ export const simulatePortScan = async ({
   */
 
   const alert = await createAlert({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    alertType:
-      "PORT_SCAN_DETECTED",
+    alertType: "PORT_SCAN_DETECTED",
 
     severity: "HIGH",
 
-    description:
-      `Simulated port scan detected against ${user.email}. ${scannedPorts.length} ports were probed: ${scannedPorts.join(", ")}`,
+    description: `Simulated port scan detected against ${user.email}. ${scannedPorts.length} ports were probed: ${scannedPorts.join(", ")}`,
   });
 
   /*
@@ -190,18 +158,17 @@ export const simulatePortScan = async ({
   */
 
   const incident = await createIncident({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    incidentType:
-      "RECONNAISSANCE_ACTIVITY",
+    incidentType: "RECONNAISSANCE_ACTIVITY",
 
     severity: "HIGH",
 
-    description:
-      `Simulated port scanning activity detected against ${user.email}`,
+    description: `Simulated port scanning activity detected against ${user.email}`,
 
-    responseAction:
-      "Suspicious source activity flagged for monitoring",
+    responseAction: "Suspicious source activity flagged for monitoring",
   });
 
   /*
@@ -209,17 +176,17 @@ export const simulatePortScan = async ({
   */
 
   await createLog({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
 
-    action:
-      "PORT_SCAN_SIMULATION",
+    action: "PORT_SCAN_SIMULATION",
 
     ipAddress,
 
     status: "SUCCESS",
 
-    details:
-      `Admin simulated port scan against ${user.email}. Ports: ${scannedPorts.join(", ")}`,
+    details: `Operator simulated port scan against ${user.email}. Ports: ${scannedPorts.join(", ")}`,
   });
 
   return {
@@ -241,39 +208,31 @@ export const simulatePortScan = async ({
       alertCreated: Boolean(alert),
       incidentCreated: Boolean(incident),
       accountLocked: false,
-      action:
-        "Suspicious source activity flagged for monitoring",
+      action: "Suspicious source activity flagged for monitoring",
     },
 
     alert,
     incident,
   };
 };
-export const resetTestUser = async ({
-  targetUserId,
-}) => {
-  const user = await User.findOne({
-    _id: targetUserId,
-    role: "user",
-  });
-
-  if (!user) {
-    throw new Error(
-      "Target test user not found"
-    );
-  }
+export const resetTestUser = async ({ organizationId, userId }) => {
+  const user = await labUser(organizationId);
 
   user.status = "active";
   user.failedLoginAttempts = 0;
 
-  await user.save();
+  await Organization.updateOne(
+    { _id: organizationId },
+    { $set: { labLocked: user.status === "locked" } },
+  );
 
   await createLog({
-    userId: user._id,
+    organizationId,
+    userId,
+    isSimulated: true,
     action: "TEST_ACCOUNT_RESET",
     status: "SUCCESS",
-    details:
-      `Admin reset simulation account ${user.email}`,
+    details: `Operator reset simulation account ${user.email}`,
   });
 
   return {
@@ -281,7 +240,17 @@ export const resetTestUser = async ({
     name: user.name,
     email: user.email,
     status: user.status,
-    failedLoginAttempts:
-      user.failedLoginAttempts,
+    failedLoginAttempts: user.failedLoginAttempts,
   };
 };
+export async function labUser(organizationId) {
+  const org = await Organization.findById(organizationId).select("labLocked");
+  return {
+    _id: org._id,
+    name: "Simulation only",
+    email: "lab@example.invalid",
+    role: "test",
+    status: org.labLocked ? "locked" : "active",
+    failedLoginAttempts: org.labLocked ? 5 : 0,
+  };
+}

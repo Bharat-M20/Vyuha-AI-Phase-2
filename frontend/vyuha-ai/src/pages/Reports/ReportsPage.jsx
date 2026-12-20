@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import api from "../../services/api";
+import { useEffect, useMemo, useState } from "react";
 import {
   MdAssessment,
   MdSecurity,
   MdWarningAmber,
   MdPsychology,
   MdPrint,
-  MdCheckCircle,
 } from "react-icons/md";
 import {
   ResponsiveContainer,
@@ -44,14 +44,14 @@ const REPORTS = [
   {
     id: "incidents",
     title: "Response & SOAR",
-    description: "Automated containment operations, playbook execution, and mitigation audit.",
+    description: "Review incident status, response actions and resolution rates.",
     icon: MdWarningAmber,
     tag: "Mitigation",
   },
   {
     id: "ai",
     title: "AI Model Performance",
-    description: "Random Forest & Isolation Forest benchmark telemetry and accuracy metrics.",
+    description: "Compare classifiers on separate labeled captures.",
     icon: MdPsychology,
     tag: "ML Metrics",
   },
@@ -71,8 +71,8 @@ function ReportsPage() {
           getAlerts(),
           getIncidents(),
         ]);
-        setAlerts(alertData.alerts || []);
-        setIncidents(incidentData.incidents || []);
+        setAlerts((alertData.alerts || []).filter(a=>!a.isSimulated));
+        setIncidents((incidentData.incidents || []).filter(i=>!i.isSimulated));
       } catch (error) {
         console.error("Report loading error:", error);
       } finally {
@@ -194,7 +194,7 @@ function ExecutiveReport({ alerts, incidents }) {
       ? 100
       : Math.round((resolvedAlerts / alerts.length) * 100);
 
-  const securityScore = Math.max(20, Math.min(99, 100 - openAlerts * 5 - openIncidents * 8));
+
 
   return (
     <ReportContainer
@@ -210,104 +210,7 @@ function ExecutiveReport({ alerts, incidents }) {
         <StatCard label="Open Incidents" value={openIncidents} color="text-rose-400" />
       </div>
 
-      {/* Security Health Score & Operational Indices */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between">
-          <div>
-            <span className="text-[11px] font-medium text-slate-400 uppercase">
-              Security Posture
-            </span>
-            <h4 className="text-base font-semibold text-slate-100 mt-1">
-              Defense Health Index
-            </h4>
-          </div>
-
-          <div className="my-5 flex items-center justify-center">
-            <div className="relative w-32 h-32 rounded-full border-2 border-blue-500/30 flex flex-col items-center justify-center bg-blue-950/20 shadow-sm">
-              <span className="text-3xl font-bold font-mono text-slate-100">
-                {securityScore}
-              </span>
-              <span className="text-[10px] uppercase text-slate-400 mt-0.5">
-                / 100 Score
-              </span>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-400 text-center">
-            {securityScore > 80
-              ? "Posture: Optimal defense status"
-              : securityScore > 60
-              ? "Posture: Elevated threat activity"
-              : "Posture: Attention required"}
-          </p>
-        </div>
-
-        <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-          <div>
-            <span className="text-[11px] font-medium text-slate-400 uppercase">
-              Containment Metrics
-            </span>
-            <h4 className="text-base font-semibold text-slate-100 mt-1">
-              Resolution Efficiency
-            </h4>
-          </div>
-
-          <div className="space-y-3.5 text-xs">
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Threat Resolution Rate</span>
-                <span className="font-semibold text-emerald-400">{resolutionRate}%</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 rounded-full transition-all"
-                  style={{ width: `${resolutionRate}%` }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Automated SOAR Coverage</span>
-                <span className="font-semibold text-blue-400">98.4%</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div className="h-full bg-blue-500 rounded-full w-[98%]" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Policy Enforcement Rate</span>
-                <span className="font-semibold text-slate-200">100%</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div className="h-full bg-slate-400 rounded-full w-full" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3 flex flex-col justify-between">
-          <div>
-            <span className="text-[11px] font-medium text-slate-400 uppercase">
-              Detection Framework
-            </span>
-            <h4 className="text-base font-semibold text-slate-100 mt-1">
-              Active Defense Engines
-            </h4>
-            <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-              Supervised Random Forest and unsupervised Isolation Forest models concurrently classify
-              telemetry flows against known attack signatures and zero-day deviations.
-            </p>
-          </div>
-
-          <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
-            <MdCheckCircle size={16} className="shrink-0" />
-            <span>All ML Detection Engines Operational</span>
-          </div>
-        </div>
-      </div>
+      <p className="text-sm text-slate-400">Resolved alerts · {alerts.length ? resolutionRate+"%" : "No data"}. Simulation records are excluded.</p>
 
       {/* Recent High Priority Threat Events */}
       <div>
@@ -457,15 +360,15 @@ function IncidentReport({ incidents }) {
 
   return (
     <ReportContainer
-      title="Incident Response & Playbook Audit"
-      subtitle="SOAR operational containment performance and mitigation audit"
+      title="Incident response"
+      subtitle="Resolution status and recorded actions"
       badge="Response Audit"
     >
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <StatCard label="Total Incidents" value={incidents.length} color="text-slate-100" />
         <StatCard label="Pending Triage (Open)" value={openCount} color="text-amber-400" />
-        <StatCard label="Contained (Resolved)" value={resolvedCount} color="text-emerald-400" />
-        <StatCard label="Mitigation Rate" value={`${rate}%`} color="text-blue-400" />
+        <StatCard label="Resolved" value={resolvedCount} color="text-emerald-400" />
+        <StatCard label="Resolution rate" value={incidents.length ? `${rate}%` : "—"} color="text-blue-400" />
       </div>
 
       <div className="space-y-2.5">
@@ -497,7 +400,7 @@ function IncidentReport({ incidents }) {
                 <p className="text-xs text-slate-400 mt-0.5">
                   Action:{" "}
                   <span className="text-emerald-400">
-                    {incident.responseAction || "Automated containment active"}
+                    {incident.responseAction || "No response recorded"}
                   </span>
                 </p>
               </div>
@@ -517,100 +420,42 @@ function IncidentReport({ incidents }) {
 
 /* 4. AI MODEL PERFORMANCE REPORT */
 function AIReport() {
-  const models = [
-    {
-      name: "Random Forest Classifier",
-      role: "Multi-Class Known Threat Classification (CICIDS2017)",
-      accuracy: "99.861%",
-      precision: "99.858%",
-      recall: "99.861%",
-      f1: "99.859%",
-      latency: "< 2.1ms",
-      status: "Operational",
-    },
-    {
-      name: "Isolation Forest Anomaly Detector",
-      role: "Unsupervised Zero-Day & Unknown Anomaly Scoring",
-      accuracy: "98.420%",
-      precision: "97.900%",
-      recall: "98.810%",
-      f1: "98.350%",
-      latency: "< 1.4ms",
-      status: "Operational",
-    },
-  ];
-
-  return (
-    <ReportContainer
-      title="Machine Learning Models & Performance"
-      subtitle="Validation benchmarks, training metrics, and inference latency"
-      badge="ML Metrics"
-    >
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Training Flow Records" value="2.83M" color="text-slate-100" />
-        <StatCard label="Feature Dimensions" value="78" color="text-blue-400" />
-        <StatCard label="Attack Taxonomy Classes" value="15" color="text-amber-400" />
-        <StatCard label="RF Accuracy Benchmark" value="99.861%" color="text-emerald-400" />
+  const [report,setReport] = useState(null);
+  const [message,setMessage] = useState("Loading benchmark…");
+  useEffect(()=>{
+    api.get("/dashboard/benchmark").then(({data})=>{
+      setReport(data);
+      if (!data) setMessage("No benchmark available. Evaluate separate training and test captures to populate this report.");
+    }).catch(()=>setMessage("Could not load benchmark."));
+  },[]);
+  const pct=value=>(value*100).toFixed(2)+"%";
+  return <ReportContainer title="Classifier comparison" badge="Offline evaluation"
+    subtitle="Shared benchmark results. Live detection performance may differ.">
+    {!report ? <p className="text-sm text-slate-400">{message}</p> : <>
+      <p className="text-sm">{report.trainRows} training rows · {report.testRows} evaluation rows · {new Date(report.evaluatedAt).toLocaleString()}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left whitespace-nowrap">
+          <thead className="text-slate-400"><tr>
+            {["Model","Accuracy","Macro F1","False positives","False negatives","Training (s)","Batch ms / row"].map(label=><th key={label} className="p-3">{label}</th>)}
+          </tr></thead>
+          <tbody>{report.models.map(model=><tr key={model.name} className="border-t border-slate-800">
+            <td className="p-3">{model.name}</td>
+            {["accuracy","macroF1","falsePositiveRate","falseNegativeRate"].map(key=><td key={key} className="p-3">{pct(model[key])}</td>)}
+            <td className="p-3">{model.fitSeconds.toFixed(2)}</td>
+            <td className="p-3">{model.batchMsPerRow.toFixed(4)}</td>
+          </tr>)}</tbody>
+        </table>
       </div>
-
-      <div className="space-y-5">
-        <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wide">
-          Production Detection Models
-        </h4>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {models.map((model) => (
-            <div
-              key={model.name}
-              className="p-4.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <h5 className="font-semibold text-slate-100 text-sm">
-                  {model.name}
-                </h5>
-                <Badge text={model.status} color="green" size="xs" />
-              </div>
-
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {model.role}
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800 text-xs">
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">Accuracy</span>
-                  <span className="font-semibold text-slate-100">{model.accuracy}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">Precision</span>
-                  <span className="font-semibold text-emerald-400">{model.precision}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">Recall</span>
-                  <span className="font-semibold text-amber-400">{model.recall}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] text-slate-500 block">F1 Score</span>
-                  <span className="font-semibold text-blue-400">{model.f1}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/20">
-          <p className="text-xs font-semibold text-blue-400">
-            Hybrid Detection Strategy
-          </p>
-          <p className="text-xs text-slate-300 leading-relaxed mt-1">
-            Network telemetry is passed concurrently through the supervised Random Forest classifier (trained on 2.83M CICIDS2017 flows) and the unsupervised Isolation Forest engine to provide dual-layered threat detection with minimal false negatives.
-          </p>
-        </div>
-      </div>
-    </ReportContainer>
-  );
+      {report.models.map(model=><details key={model.name} className="text-sm">
+        <summary className="cursor-pointer text-sky-300">{model.name} · Recall by class</summary>
+        {report.labels.map(label=><div className="flex justify-between p-2" key={label}>
+          <span>{label}</span><span>{pct(model.perClass[label].recall)} · {model.perClass[label].support} samples</span>
+        </div>)}
+      </details>)}
+    </>}
+  </ReportContainer>;
 }
 
-/* SHARED REPORT HELPER COMPONENTS */
 function ReportContainer({ title, subtitle, badge, children }) {
   return (
     <div className="bg-[#111625] rounded-xl overflow-hidden border border-slate-800 shadow-sm">

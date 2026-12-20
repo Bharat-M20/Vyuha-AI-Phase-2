@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import Card from "../../common/Card";
 import Badge from "../../common/Badge";
@@ -32,9 +32,9 @@ function AIAnalyst() {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
 
-      const response = await fetch("http://localhost:5000/api/ai-analyst/chat", {
+      const response = await fetch("/api/ai-analyst/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const alertSchema = new mongoose.Schema(
   {
+    organizationId: {
+      type: mongoose.ObjectId,
+      required: true,
+      ref: "Organization",
+    },
+    isSimulated: { type: Boolean, default: false },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -31,9 +37,10 @@ const alertSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
+alertSchema.index({ organizationId: 1, createdAt: -1 });
 const Alert = mongoose.model("Alert", alertSchema);
 
 export default Alert;

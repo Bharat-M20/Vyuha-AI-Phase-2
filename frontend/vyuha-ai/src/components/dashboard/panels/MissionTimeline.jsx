@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import {useSocket} from "../../../hooks/useSocket";
+import { useEffect, useState } from "react";
 import {
   MdLogin,
   MdWarningAmber,
@@ -15,9 +16,16 @@ function MissionTimeline() {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const socket = useSocket();
   useEffect(() => {
     fetchActivities();
-  }, []);
+    socket.on("connect",fetchActivities);
+    socket.on("activity:created",fetchActivities);
+    return ()=>{
+      socket.off("connect",fetchActivities);
+      socket.off("activity:created",fetchActivities);
+    };
+  }, [socket]);
 
   const fetchActivities = async () => {
     try {

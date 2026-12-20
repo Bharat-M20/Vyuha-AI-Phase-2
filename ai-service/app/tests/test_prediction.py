@@ -54,11 +54,11 @@ def main():
     )
 
     print(
-        f"AI Prediction      : {prediction['attack']}"
+        f"AI Prediction      : {prediction['rawLabel']}"
     )
 
     print(
-        f"Confidence         : {prediction['confidence']}%"
+        f"Confidence         : {prediction['confidencePercent']}%"
     )
 
     print(
@@ -66,7 +66,7 @@ def main():
     )
 
     print(
-        f"Risk Score         : {prediction['risk']}"
+        f"Risk Score         : {prediction['riskScore']}"
     )
 
     print(

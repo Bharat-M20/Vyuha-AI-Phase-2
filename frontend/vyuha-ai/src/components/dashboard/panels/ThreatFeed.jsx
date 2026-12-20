@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import {useAuth} from "../../../hooks/useAuth";
+import { useCallback, useEffect, useState } from "react";
 import Card from "../../common/Card";
 import Badge from "../../common/Badge";
 import Modal from "../../common/Modal";
@@ -8,6 +9,7 @@ import { useSocket } from "../../../hooks/useSocket";
 import { MdSecurity, MdCheckCircle } from "react-icons/md";
 
 function ThreatFeed() {
+  const canResolve = useAuth().role !== "viewer";
   const socket = useSocket();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +20,7 @@ function ThreatFeed() {
     try {
       const data = await getAlerts();
       setAlerts(data.alerts || []);
+      setSelectedAlert(old => old ? data.alerts.find(row => row._id === old._id) || null : null);
     } catch (error) {
       console.error("Threat Feed Error:", error);
     } finally {
@@ -50,14 +53,16 @@ function ThreatFeed() {
       }
     };
 
+    socket.on("connect", fetchAlerts);
     socket.on("alert:created", handleAlertCreated);
     socket.on("alert:resolved", handleAlertResolved);
 
     return () => {
+      socket.off("connect", fetchAlerts);
       socket.off("alert:created", handleAlertCreated);
       socket.off("alert:resolved", handleAlertResolved);
     };
-  }, [socket, selectedAlert]);
+  }, [socket, selectedAlert, fetchAlerts]);
 
   const handleResolveAlert = async (id) => {
     try {
@@ -153,7 +158,7 @@ function ThreatFeed() {
 
                       <div className="min-w-0">
                         <h4 className="text-xs sm:text-sm font-semibold text-slate-100 tracking-tight truncate">
-                          {alert.alertType?.replaceAll("_", " ")}
+                          {alert.isSimulated && "Lab · "}{alert.alertType?.replaceAll("_", " ")}
                         </h4>
 
                         <p className="text-xs text-slate-300 line-clamp-1 mt-0.5">
@@ -218,7 +223,7 @@ function ThreatFeed() {
               >
                 Close
               </Button>
-              {selectedAlert.status === "OPEN" && (
+              {canResolve && selectedAlert.status === "OPEN" && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -255,8 +260,8 @@ function ThreatFeed() {
               </div>
 
               <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-400 block text-[10px]">Detection Model</span>
-                <span className="text-slate-200 font-medium">Random Forest + IF</span>
+                <span className="text-slate-400 block text-[10px]">Source</span>
+                <span className="text-slate-200 font-medium">{selectedAlert.isSimulated ? "Simulation" : selectedAlert.alertType==="SURICATA_ALERT" ? "Suricata" : "Authentication"}</span>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 col-span-2 sm:col-span-1">

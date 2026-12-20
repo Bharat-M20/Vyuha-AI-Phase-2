@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   MdEmail,
@@ -17,6 +17,9 @@ import Button from "../../components/common/Button";
 function RegisterPage() {
   const navigate = useNavigate();
 
+  const [joining,setJoining] = useState(false);
+  const [organization,setOrganization] = useState("");
+  const [inviteCode,setInviteCode] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -51,8 +54,8 @@ function RegisterPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must contain at least 6 characters.");
+    if (password.length < 10) {
+      setError("Password must contain at least 10 characters.");
       return;
     }
 
@@ -65,6 +68,7 @@ function RegisterPage() {
         name,
         email,
         password,
+        ...(joining ? {inviteCode} : {organization}),
       });
 
       setSuccess("Account created successfully! Redirecting to sign in...");
@@ -115,7 +119,7 @@ function RegisterPage() {
           </h2>
 
           <p className="text-sm text-slate-400 leading-relaxed">
-            Create your analyst profile to access live telemetry, triage incoming intrusion alerts, and trigger automated containment policies.
+            Start a new team or join an existing one to monitor alerts and investigate incidents together.
           </p>
 
           <div className="space-y-3 pt-2 text-xs text-slate-300">
@@ -125,7 +129,7 @@ function RegisterPage() {
             </div>
             <div className="flex items-center gap-3">
               <MdCheckCircle className="text-emerald-400 shrink-0" size={17} />
-              <span>Role-Based Access Control (Admin / Analyst)</span>
+              <span>Role-Based Access Control (Admin / Analyst / Viewer)</span>
             </div>
             <div className="flex items-center gap-3">
               <MdCheckCircle className="text-violet-400 shrink-0" size={17} />
@@ -155,6 +159,18 @@ function RegisterPage() {
           </div>
 
           <form onSubmit={handleRegister} className="space-y-4 mt-6">
+            <div className="flex rounded-xl bg-slate-900 p-1">
+              {["Create organization","Join with code"].map((text,i)=>
+                <button type="button" key={text} aria-pressed={joining===Boolean(i)}
+                  onClick={()=>setJoining(Boolean(i))}
+                  className={"flex-1 rounded-lg py-2 text-sm "+(joining===Boolean(i)?"bg-blue-600 text-white":"text-slate-400")}>{text}</button>)}
+            </div>
+            <label className="block text-xs text-slate-300">
+              {joining?"Invitation code":"Organization name"}
+              <input required maxLength={80} className="w-full mt-1.5 p-3 text-sm bg-slate-900 border border-slate-700 rounded-lg"
+                value={joining?inviteCode:organization} onChange={e=>(joining?setInviteCode:setOrganization)(e.target.value)}/>
+            </label>
+            <p className="text-xs text-slate-400">{joining?"Use the email address your administrator invited.":"You will be the administrator of a new, independent team."}</p>
             {/* Full Name */}
             <div>
               <label className="text-xs font-medium text-slate-300 block mb-1.5">

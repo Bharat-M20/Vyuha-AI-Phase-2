@@ -12,13 +12,11 @@ import {
 
 const router = express.Router();
 
-
 /*
   ==========================================
-  ADMIN-ONLY SIMULATION LAB
+  ADMIN AND ANALYST SIMULATION LAB
   ==========================================
 */
-
 
 /*
   Get available test users.
@@ -27,10 +25,9 @@ const router = express.Router();
 router.get(
   "/users",
   authMiddleware,
-  roleMiddleware("admin"),
-  getTestUsers
+  roleMiddleware("admin", "analyst"),
+  getTestUsers,
 );
-
 
 /*
   Simulate brute force.
@@ -39,10 +36,9 @@ router.get(
 router.post(
   "/bruteforce",
   authMiddleware,
-  roleMiddleware("admin"),
-  runBruteForceSimulation
+  roleMiddleware("admin", "analyst"),
+  runBruteForceSimulation,
 );
-
 
 /*
   Simulate port scan.
@@ -51,10 +47,9 @@ router.post(
 router.post(
   "/port-scan",
   authMiddleware,
-  roleMiddleware("admin"),
-  runPortScanSimulation
+  roleMiddleware("admin", "analyst"),
+  runPortScanSimulation,
 );
-
 
 /*
   Reset test user account.
@@ -63,9 +58,8 @@ router.post(
 router.post(
   "/reset-user",
   authMiddleware,
-  roleMiddleware("admin"),
-  runResetTestUser
+  roleMiddleware("admin", "analyst"),
+  runResetTestUser,
 );
-
 
 export default router;

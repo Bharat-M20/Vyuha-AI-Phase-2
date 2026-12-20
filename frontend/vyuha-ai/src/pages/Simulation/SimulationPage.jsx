@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   MdSecurity,
   MdRefresh,
@@ -16,7 +16,7 @@ import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import { useAuth } from "../../hooks/useAuth";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = "/api";
 
 function SimulationPage() {
   const { token, role } = useAuth();
@@ -36,21 +36,21 @@ function SimulationPage() {
     "Content-Type": "application/json",
   });
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     if (!token) return;
     try {
       setLoadingUsers(true);
       setError("");
       const response = await fetch(`${API_BASE}/simulation/users`, {
-        headers: getHeaders(),
+        headers: { Authorization: "Bearer " + token },
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.message || "Unable to load test accounts");
       }
       setUsers(data.users || []);
-      if (!selectedUser && data.users?.length > 0) {
-        setSelectedUser(data.users[0]._id);
+      if (data.users?.length > 0) {
+        setSelectedUser(id=>id || data.users[0]._id);
       }
     } catch (err) {
       console.error(err);
@@ -58,13 +58,13 @@ function SimulationPage() {
     } finally {
       setLoadingUsers(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (role === "admin") {
+    if (role !== "viewer") {
       fetchUsers();
     }
-  }, [token, role]);
+  }, [fetchUsers, role]);
 
   const addLog = (text) => {
     const timestamp = new Date().toLocaleTimeString();
@@ -120,7 +120,7 @@ function SimulationPage() {
         addLog("Simulating rapid credential stuffing attempts...");
       } else if (selectedAttack === "port-scan") {
         endpoint = "/simulation/port-scan";
-        addLog("Injecting distributed SYN probe packets across subnet...");
+        addLog("Generating synthetic port activity…");
       }
 
       const response = await fetch(`${API_BASE}${endpoint}`, {
@@ -136,11 +136,11 @@ function SimulationPage() {
 
       setResult({
         type: "attack",
-        message: data.message,
+        message: "Simulation complete",
         data: data.result,
       });
 
-      addLog(`Detection Engine triggered: Anomaly flagged -> Alert created -> SOAR Incident logged!`);
+      addLog(`Synthetic alert and incident recorded in the lab.`);
       await fetchUsers();
     } catch (err) {
       console.error(err);
@@ -151,7 +151,7 @@ function SimulationPage() {
     }
   };
 
-  if (role !== "admin") {
+  if (role === "viewer") {
     return (
       <CommandCenterLayout>
         <div className="flex items-center justify-center min-h-[50vh]">
@@ -217,7 +217,7 @@ function SimulationPage() {
                     Target User Account
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Select a registered user account to target in the simulation
+                    Only the synthetic lab account is affected. No live traffic is sent.
                   </p>
                 </div>
               </div>

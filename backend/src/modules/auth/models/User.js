@@ -23,21 +23,24 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["user", "admin"],
-      default: "user",
+      enum: ["viewer", "analyst", "admin"],
+      default: "viewer",
     },
 
     organizationId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Organization",
+      required: true,
+      index: true,
     },
 
     status: {
       type: String,
-      enum: ["active", "locked"],
+      enum: ["active", "locked", "suspended"],
       default: "active",
     },
 
+    lockedUntil: Date,
     failedLoginAttempts: {
       type: Number,
       default: 0,
@@ -77,7 +80,7 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 const User = mongoose.model("User", userSchema);

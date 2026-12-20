@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import Investigation from "./Investigation";
+import {useAuth} from "../../hooks/useAuth";
+import { useEffect, useMemo, useState } from "react";
 import CommandCenterLayout from "../../layouts/CommandCenterLayout";
 import SectionHeader from "../../components/common/SectionHeader";
 import IncidentTable from "../../components/dashboard/tables/IncidentTable";
@@ -15,6 +17,7 @@ import {
 } from "react-icons/md";
 
 function IncidentsPage() {
+  const canResolve = useAuth().role !== "viewer";
   const socket = useSocket();
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +32,7 @@ function IncidentsPage() {
       setLoading(true);
       const data = await getIncidents();
       setIncidents(data.incidents || []);
+      setSelectedIncident(old=>old ? data.incidents.find(i=>i._id===old._id) || null : null);
     } catch (error) {
       console.error("Incidents error:", error);
     } finally {
@@ -61,11 +65,15 @@ function IncidentsPage() {
       fetchIncidents();
     };
 
+    socket.on("connect", fetchIncidents);
     socket.on("incident:created", refreshIncidents);
+    socket.on("incident:updated", refreshIncidents);
     socket.on("incident:resolved", refreshIncidents);
 
     return () => {
+      socket.off("connect", fetchIncidents);
       socket.off("incident:created", refreshIncidents);
+    socket.off("incident:updated", refreshIncidents);
       socket.off("incident:resolved", refreshIncidents);
     };
   }, [socket]);
@@ -215,7 +223,7 @@ function IncidentsPage() {
           <IncidentTable
             incidents={filteredIncidents}
             loading={loading}
-            onResolve={handleResolve}
+            onResolve={canResolve ? handleResolve : null}
             onInspect={(incident) => setSelectedIncident(incident)}
           />
         </div>
@@ -245,7 +253,7 @@ function IncidentsPage() {
               >
                 Close
               </Button>
-              {selectedIncident.status === "OPEN" && (
+              {canResolve && selectedIncident.status === "OPEN" && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -253,7 +261,7 @@ function IncidentsPage() {
                   icon={MdCheckCircle}
                   onClick={() => handleResolve(selectedIncident._id)}
                 >
-                  Mark as Contained
+                  Resolve incident
                 </Button>
               )}
             </>
@@ -298,15 +306,7 @@ function IncidentsPage() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <p className="text-xs font-semibold text-slate-300 mb-1">
-                Playbook Execution Trace
-              </p>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Automated response policy successfully executed network perimeter containment, terminated
-                unauthorized active user sessions, and recorded biometric telemetry.
-              </p>
-            </div>
+            <Investigation key={selectedIncident._id} incident={selectedIncident} editable={canResolve} refresh={fetchIncidents}/>
           </div>
         </Modal>
       )}

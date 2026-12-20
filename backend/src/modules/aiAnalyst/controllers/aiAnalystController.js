@@ -3,20 +3,18 @@ import { GoogleGenAI } from "@google/genai";
 
 const apiKey = process.env.GEMINI_API_KEY;
 
-console.log(
-  "Gemini API Key:",
-  apiKey ? "LOADED" : "MISSING"
-);
-
-const ai = new GoogleGenAI({
-  apiKey,
-});
-
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 export const chatWithAnalyst = async (req, res) => {
   try {
+    if (!ai)
+      return res.status(503).json({ message: "AI Analyst is not configured" });
     const { message } = req.body;
 
-    if (!message || !message.trim()) {
+    if (
+      typeof message !== "string" ||
+      message.length > 4000 ||
+      !message.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: "Message is required",
@@ -86,17 +84,9 @@ Provide the response as the Vyuha AI Security Analyst.
       reply: response.text,
     });
   } catch (error) {
-    console.error("========== GEMINI AI ERROR ==========");
-    console.error("Message:", error.message);
-    console.error("Name:", error.name);
-    console.error("Status:", error.status);
-    console.error("Details:", error);
-    console.error("=====================================");
-
     return res.status(500).json({
       success: false,
       message: "AI Analyst is currently unavailable",
-      error: error.message,
     });
   }
 };

@@ -1,4 +1,3 @@
-import React from "react";
 import Badge from "../../common/Badge";
 import Button from "../../common/Button";
 import { MdShield, MdCheckCircle, MdVisibility, MdOutlinePlayArrow } from "react-icons/md";
@@ -59,7 +58,7 @@ function IncidentTable({ incidents, loading, onResolve, onInspect }) {
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-100 truncate">
-                          {incident.incidentType?.replaceAll("_", " ")}
+                          {incident.isSimulated && "Lab · "}{incident.incidentType?.replaceAll("_", " ")}
                         </p>
                         <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
                           {incident.description}
@@ -119,7 +118,7 @@ function IncidentTable({ incidents, loading, onResolve, onInspect }) {
                         </button>
                       )}
 
-                      {isOpen ? (
+                      {isOpen && !onResolve ? null : isOpen ? (
                         <Button
                           variant="primary"
                           size="sm"

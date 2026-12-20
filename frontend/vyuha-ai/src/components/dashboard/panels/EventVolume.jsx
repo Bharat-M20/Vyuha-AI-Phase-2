@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Card from "../../common/Card";
 import Badge from "../../common/Badge";
 import { MdShowChart } from "react-icons/md";

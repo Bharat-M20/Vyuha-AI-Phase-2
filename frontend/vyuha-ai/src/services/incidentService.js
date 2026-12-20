@@ -2,7 +2,7 @@ import api from "./api";
 
 export const getIncidents = async () => {
   const token =
-    localStorage.getItem("token");
+    sessionStorage.getItem("token");
 
   const response =
     await api.get("/incidents", {
@@ -18,7 +18,7 @@ export const getIncidents = async () => {
 export const resolveIncident =
   async (id) => {
     const token =
-      localStorage.getItem("token");
+      sessionStorage.getItem("token");
 
     const response =
       await api.put(

@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const activityLogSchema = new mongoose.Schema(
   {
+    organizationId: {
+      type: mongoose.ObjectId,
+      required: true,
+      ref: "Organization",
+    },
+    isSimulated: { type: Boolean, default: false },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -28,12 +34,10 @@ const activityLogSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
-const ActivityLog = mongoose.model(
-  "ActivityLog",
-  activityLogSchema
-);
+activityLogSchema.index({ organizationId: 1, createdAt: -1 });
+const ActivityLog = mongoose.model("ActivityLog", activityLogSchema);
 
 export default ActivityLog;

@@ -87,26 +87,26 @@ class AIEngine:
         return pd.DataFrame([features], columns=self.feature_names)
 
     def predict(self, sample: pd.DataFrame, model_preference: str = "ensemble"):
-        # Random Forest inference
-        rf_proba = self.rf.predict_proba(sample)[0]
-        rf_pred_idx = np.argmax(rf_proba)
-        rf_confidence = float(rf_proba[rf_pred_idx])
+        if model_preference not in ("ensemble", "rf", "xgb"):
+            raise ValueError("Unknown model")
+        if model_preference == "xgb" and self.xgb is None:
+            raise ValueError("XGBoost is unavailable")
+        models = []
+        if model_preference != "xgb":
+            models.append(("Random Forest", self.rf))
+        if self.xgb is not None and model_preference != "rf":
+            models.append(("XGBoost", self.xgb))
 
-        # XGBoost inference if available
-        if self.xgb is not None:
-            xgb_proba = self.xgb.predict_proba(sample)[0]
-            xgb_pred_idx = np.argmax(xgb_proba)
-            xgb_confidence = float(xgb_proba[xgb_pred_idx])
-            
-            # Weighted ensemble (50% RF, 50% XGB)
-            ensemble_proba = (rf_proba + xgb_proba) / 2.0
-            chosen_idx = np.argmax(ensemble_proba)
-            confidence = float(ensemble_proba[chosen_idx])
-            model_name = "Ensemble (Random Forest + XGBoost)"
-        else:
-            chosen_idx = rf_pred_idx
-            confidence = rf_confidence
-            model_name = "Random Forest Classifier"
+        # Match probability columns to the persisted label encoder explicitly.
+        distribution = np.zeros(len(self.encoder.classes_))
+        for _, model in models:
+            distribution[np.asarray(model.classes_, dtype=int)] += model.predict_proba(sample)[0]
+        distribution /= len(models)
+        chosen_idx = int(distribution.argmax())
+        confidence = float(distribution[chosen_idx])
+        model_name = " + ".join(name for name, _ in models)
+        benign = self.encoder.transform(["BENIGN"])[0]
+        malicious = float(np.clip(1 - distribution[benign], 0, 1))
 
         # Decode attack label
         raw_attack = str(self.encoder.inverse_transform([chosen_idx])[0])
@@ -132,23 +132,7 @@ class AIEngine:
         iso_pred = self.iso.predict(sample)[0]
         anomaly = bool(iso_pred == -1)
 
-        # Multi-signal Risk Calculation (0–100 scale)
-        base_score = confidence * 65.0
-        if threat_type != "BENIGN":
-            base_score += 20.0
-        if anomaly:
-            base_score += 15.0
-
-        risk_score = float(min(round(base_score, 1), 100.0))
-
-        if risk_score >= 90.0:
-            risk_level = "CRITICAL"
-        elif risk_score >= 70.0:
-            risk_level = "HIGH"
-        elif risk_score >= 40.0:
-            risk_level = "MEDIUM"
-        else:
-            risk_level = "LOW"
+        risk_score, risk_level = self.risk.calculate(malicious, anomaly)
 
         return {
             "prediction": "ATTACK" if threat_type != "BENIGN" else "BENIGN",
@@ -157,6 +141,7 @@ class AIEngine:
             "confidence": round(confidence, 4),
             "confidencePercent": round(confidence * 100.0, 2),
             "anomaly": anomaly,
+            "maliciousProbability": round(malicious, 5),
             "riskScore": risk_score,
             "riskLevel": risk_level,
             "model": model_name,
@@ -171,23 +156,23 @@ class AIEngine:
             "models": {
                 "randomForest": {
                     "name": "Random Forest Classifier",
-                    "accuracy": self.rf_metrics.get("accuracy", 0.9986),
-                    "precision": self.rf_metrics.get("precision", 0.9985),
-                    "recall": self.rf_metrics.get("recall", 0.9986),
-                    "f1": self.rf_metrics.get("f1", 0.9985),
+                    "accuracy": self.rf_metrics.get("accuracy"),
+                    "precision": self.rf_metrics.get("precision"),
+                    "recall": self.rf_metrics.get("recall"),
+                    "f1": self.rf_metrics.get("f1"),
                     "status": "LOADED_ACTIVE",
                 },
                 "xgboost": {
                     "name": "XGBoost Classifier",
-                    "accuracy": self.xgb_metrics.get("accuracy", 0.9944),
-                    "precision": self.xgb_metrics.get("precision", 0.9939),
-                    "recall": self.xgb_metrics.get("recall", 0.9944),
-                    "f1": self.xgb_metrics.get("f1", 0.9935),
+                    "accuracy": self.xgb_metrics.get("accuracy"),
+                    "precision": self.xgb_metrics.get("precision"),
+                    "recall": self.xgb_metrics.get("recall"),
+                    "f1": self.xgb_metrics.get("f1"),
                     "status": "LOADED_ACTIVE" if self.xgb is not None else "NOT_TRAINED",
                 },
                 "isolationForest": {
                     "name": "Isolation Forest (Unsupervised Anomaly)",
-                    "contamination": 0.05,
+                    "contamination": self.iso.contamination,
                     "status": "LOADED_ACTIVE",
                 }
             }

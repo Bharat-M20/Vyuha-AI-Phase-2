@@ -4,7 +4,7 @@ export const getActivities =
   async () => {
 
     const token =
-      localStorage.getItem("token");
+      sessionStorage.getItem("token");
 
     const response =
       await api.get(

@@ -1,121 +1,93 @@
+import User from "../../auth/models/User.js";
+import { emitIncidentUpdated } from "../../../services/realtimeService.js";
 import Incident from "../models/Incident.js";
+import { emitIncidentResolved } from "../../../services/realtimeService.js";
+import { createLog } from "../../logs/services/logService.js";
 
-import {
-  emitIncidentResolved,
-  emitDashboardUpdated,
-} from "../../../services/realtimeService.js";
+export async function getAllIncidents(req, res) {
+  const incidents = await Incident.find({
+    organizationId: req.user.organizationId,
+  }).sort({ createdAt: -1 });
+  res.json({ success: true, incidents });
+}
 
-
-/*
-  GET INCIDENTS
-
-  ADMIN:
-  Can see all incidents.
-
-  USER:
-  Can see only their own incidents.
-*/
-export const getAllIncidents = async (req, res) => {
-  try {
-
-    const query =
-      req.user.role === "admin"
-        ? {}
-        : {
-            userId: req.user.userId,
-          };
-
-    const incidents =
-      await Incident.find(query)
-        .sort({
-          createdAt: -1,
-        });
-
-    res.status(200).json({
-      success: true,
-      incidents,
-    });
-
-  } catch (error) {
-
-    console.error(
-      "Get Incidents Error:",
-      error
-    );
-
-    res.status(500).json({
-      success: false,
-      message: "Server Error",
-    });
-  }
-};
-
-
-/*
-  RESOLVE INCIDENT
-
-  ADMIN:
-  Can resolve any incident.
-
-  USER:
-  Can resolve only their own incident.
-*/
-export const resolveIncident = async (req, res) => {
-  try {
-
-    const { id } = req.params;
-
-    const query =
-      req.user.role === "admin"
-        ? {
-            _id: id,
-          }
-        : {
-            _id: id,
-            userId: req.user.userId,
-          };
-
-    const incident =
-      await Incident.findOneAndUpdate(
-        query,
-        {
-          status: "RESOLVED",
-        },
-        {
-          new: true,
-        }
-      );
-
-    if (!incident) {
-      return res.status(404).json({
+export async function resolveIncident(req, res) {
+  const { organizationId, userId } = req.user;
+  const query = { organizationId, _id: req.params.id };
+  const incident = await Incident.findOneAndUpdate(
+    { ...query, status: "OPEN" },
+    { $set: { status: "RESOLVED" } },
+    { returnDocument: "after" },
+  );
+  if (!incident) {
+    const exists = await Incident.exists(query);
+    return res
+      .status(exists ? 409 : 404)
+      .json({
         success: false,
-        message:
-          "Incident not found or access denied",
+        message: exists ? "Already resolved" : "Not found",
       });
-    }
-
-    emitIncidentResolved(incident);
-
-    emitDashboardUpdated({
-      type: "INCIDENT_RESOLVED",
-      incidentId: incident._id,
-    });
-
-    res.status(200).json({
-      success: true,
-      incident,
-    });
-
-  } catch (error) {
-
-    console.error(
-      "Resolve Incident Error:",
-      error
-    );
-
-    res.status(500).json({
-      success: false,
-      message: "Server Error",
-    });
   }
-};
+  emitIncidentResolved(incident);
+  await createLog({
+    organizationId,
+    userId,
+    action: "INCIDENT_RESOLVED",
+    details: incident.id,
+    isSimulated: incident.isSimulated,
+  });
+  res.json({ success: true, incident });
+}
+
+export async function collaborate(req, res) {
+  const { organizationId, userId, name } = req.user;
+  const query = { _id: req.params.id, organizationId, status: "OPEN" };
+  const { assigneeId, note, version } = req.body || {};
+  let change, action;
+  if (typeof note === "string" && note.trim() && note.length <= 2000) {
+    // Append atomically so simultaneous contributions are both kept.
+    query["notes.99"] = { $exists: false };
+    change = {
+      $push: { notes: { author: name, authorId: userId, body: note.trim() } },
+    };
+    action = "NOTE_ADDED";
+  } else if (
+    Number.isInteger(version) &&
+    (assigneeId === null || typeof assigneeId === "string")
+  ) {
+    if (
+      assigneeId !== null &&
+      !(await User.exists({
+        _id: assigneeId,
+        organizationId,
+        status: "active",
+        role: { $in: ["analyst", "admin"] },
+      }))
+    )
+      return res.status(400).json({ message: "Choose an active investigator" });
+    query.__v = version;
+    change = { $set: { assigneeId } };
+    action = "ASSIGNMENT_CHANGED";
+  } else return res.status(400).json({ message: "Invalid assignment or note" });
+  const incident = await Incident.findOneAndUpdate(
+    query,
+    { ...change, $inc: { __v: 1 } },
+    { returnDocument: "after" },
+  );
+  if (!incident)
+    return res
+      .status(409)
+      .json({
+        message:
+          "Incident unavailable, changed or at the note limit. Refresh and retry.",
+      });
+  emitIncidentUpdated(incident);
+  await createLog({
+    organizationId,
+    userId,
+    action,
+    details: incident.id,
+    isSimulated: incident.isSimulated,
+  });
+  res.json({ incident });
+}

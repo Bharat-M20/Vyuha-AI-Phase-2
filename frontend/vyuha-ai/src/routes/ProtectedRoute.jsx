@@ -1,11 +1,11 @@
+import { useAuth } from "../hooks/useAuth";
 import { Navigate } from "react-router-dom";
 
 function ProtectedRoute({
   children,
   allowedRoles,
 }) {
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
+  const {token,role}=useAuth();
 
   // Not logged in
   if (!token) {

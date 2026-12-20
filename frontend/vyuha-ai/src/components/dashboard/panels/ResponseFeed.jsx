@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import {useAuth} from "../../../hooks/useAuth";
+import { useCallback, useEffect, useState } from "react";
 import Card from "../../common/Card";
 import Badge from "../../common/Badge";
 import Modal from "../../common/Modal";
@@ -8,6 +9,7 @@ import { useSocket } from "../../../hooks/useSocket";
 import { MdShield, MdCheckCircle } from "react-icons/md";
 
 function ResponseFeed() {
+  const canResolve = useAuth().role !== "viewer";
   const socket = useSocket();
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -52,14 +54,16 @@ function ResponseFeed() {
       }
     };
 
+    socket.on("connect", fetchIncidents);
     socket.on("incident:created", handleIncidentCreated);
     socket.on("incident:resolved", handleIncidentResolved);
 
     return () => {
+      socket.off("connect", fetchIncidents);
       socket.off("incident:created", handleIncidentCreated);
       socket.off("incident:resolved", handleIncidentResolved);
     };
-  }, [socket, selectedIncident]);
+  }, [socket, selectedIncident, fetchIncidents]);
 
   const handleResolveIncident = async (id) => {
     try {
@@ -142,7 +146,7 @@ function ResponseFeed() {
 
                       <div className="min-w-0">
                         <h4 className="text-xs sm:text-sm font-semibold text-slate-100 tracking-tight truncate">
-                          {incident.incidentType?.replaceAll("_", " ")}
+                          {incident.isSimulated && "Lab · "}{incident.incidentType?.replaceAll("_", " ")}
                         </h4>
 
                         <p className="text-xs text-slate-300 line-clamp-1 mt-0.5">
@@ -213,7 +217,7 @@ function ResponseFeed() {
               >
                 Close
               </Button>
-              {selectedIncident.status === "OPEN" && (
+              {canResolve && selectedIncident.status === "OPEN" && (
                 <Button
                   variant="primary"
                   size="sm"

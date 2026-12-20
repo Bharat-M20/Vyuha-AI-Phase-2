@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import {useAuth} from "../../hooks/useAuth";
+import { useEffect, useMemo, useState } from "react";
 import { useSocket } from "../../hooks/useSocket";
 import CommandCenterLayout from "../../layouts/CommandCenterLayout";
 import SectionHeader from "../../components/common/SectionHeader";
@@ -15,6 +16,7 @@ import {
 } from "react-icons/md";
 
 function AlertsPage() {
+  const canResolve = useAuth().role !== "viewer";
   const socket = useSocket();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,7 @@ function AlertsPage() {
       setLoading(true);
       const data = await getAlerts();
       setAlerts(data.alerts || []);
+      setSelectedAlert(old => old ? data.alerts.find(row => row._id === old._id) || null : null);
     } catch (error) {
       console.error("Alerts error:", error);
     } finally {
@@ -61,10 +64,12 @@ function AlertsPage() {
       fetchAlerts();
     };
 
+    socket.on("connect", fetchAlerts);
     socket.on("alert:created", refreshAlerts);
     socket.on("alert:resolved", refreshAlerts);
 
     return () => {
+      socket.off("connect", fetchAlerts);
       socket.off("alert:created", refreshAlerts);
       socket.off("alert:resolved", refreshAlerts);
     };
@@ -212,7 +217,7 @@ function AlertsPage() {
           <AlertTable
             alerts={filteredAlerts}
             loading={loading}
-            onResolve={handleResolve}
+            onResolve={canResolve ? handleResolve : null}
             onInspect={(alert) => setSelectedAlert(alert)}
           />
         </div>
@@ -248,7 +253,7 @@ function AlertsPage() {
               >
                 Close
               </Button>
-              {selectedAlert.status === "OPEN" && (
+              {canResolve && selectedAlert.status === "OPEN" && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -285,8 +290,8 @@ function AlertsPage() {
               </div>
 
               <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-400 block text-[10px]">ML Classifier</span>
-                <span className="text-slate-200 font-medium">Random Forest</span>
+                <span className="text-slate-400 block text-[10px]">Source</span>
+                <span className="text-slate-200 font-medium">{selectedAlert.isSimulated ? "Simulation" : selectedAlert.alertType==="SURICATA_ALERT" ? "Suricata" : "Authentication"}</span>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 col-span-2 sm:col-span-1">
@@ -304,8 +309,7 @@ function AlertsPage() {
                 Containment Recommendation
               </p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Isolate compromised host endpoint, verify authentication attempt logs for
-                credential stuffing, and deploy active ACL firewall filters.
+                Verify the source record and review related incidents before taking action.
               </p>
             </div>
           </div>

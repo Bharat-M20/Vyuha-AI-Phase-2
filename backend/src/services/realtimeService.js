@@ -4,13 +4,12 @@ function emit(event, payload) {
   const io = getIO();
 
   if (!io) {
-    console.warn(
-      `Socket.IO not initialized for event: ${event}`
-    );
+    console.warn(`Socket.IO not initialized for event: ${event}`);
     return;
   }
 
-  io.emit(event, payload);
+  if (!payload.organizationId) throw new Error("Missing organization");
+  io.to("org:" + payload.organizationId).emit(event, payload);
 }
 
 export function emitAlertCreated(alert) {
@@ -39,4 +38,7 @@ export function emitDashboardUpdated(data) {
 
 export function emitThreatDetected(threat) {
   emit("threat:detected", threat);
+}
+export function emitIncidentUpdated(incident) {
+  emit("incident:updated", incident);
 }

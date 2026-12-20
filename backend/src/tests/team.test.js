@@ -1,0 +1,223 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import mongoose from "mongoose";
+import { io as connect } from "socket.io-client";
+import app from "../app.js";
+import { attachSockets } from "../services/socketService.js";
+
+test(
+  "five teammates and a separate organization share MongoDB safely",
+  { timeout: 120000 },
+  async (t) => {
+    process.env.JWT_SECRET = randomUUID();
+    const dbName = "vyuha_test_" + randomUUID().replaceAll("-", "");
+    await mongoose.connect(
+      process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017",
+      { dbName, serverSelectionTimeoutMS: 4000 },
+    );
+    const server = createServer(app);
+    const io = attachSockets(server);
+    const clients = [];
+    t.after(async () => {
+      clients.forEach((s) => s.disconnect());
+      await io.close();
+      if (mongoose.connection.name === dbName)
+        await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    });
+    await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const url = "http://127.0.0.1:" + server.address().port;
+    async function request(
+      path,
+      token,
+      body,
+      status = 200,
+      method = body ? "POST" : "GET",
+    ) {
+      const r = await fetch(url + "/api/" + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await r.text();
+      if (status)
+        assert.equal(r.status, status, path + " " + data.slice(0, 100));
+      return status ? data && JSON.parse(data) : r.status;
+    }
+    const credentials = (i) => ({
+      email: i + "@example.org",
+      password: "test-password-123",
+    });
+    const register = (i, inviteCode) =>
+      request(
+        "auth/register",
+        null,
+        {
+          ...credentials(i),
+          name: "Member " + i,
+          organization: "Lab",
+          role: "admin",
+          inviteCode,
+        },
+        201,
+      );
+    const login = (i) => request("auth/login", null, credentials(i));
+    await register(0);
+    await register(5);
+    const admin = await login(0);
+    await Promise.all(
+      [1, 2, 3, 4].map(async (i) => {
+        const role = i === 1 ? "analyst" : "viewer";
+        const { code } = await request(
+          "auth/invite",
+          admin.token,
+          { email: credentials(i).email, role },
+          201,
+        );
+        await request(
+          "auth/register",
+          null,
+          { ...credentials(9), name: "Wrong", inviteCode: code },
+          400,
+        );
+        const { user } = await register(i, code);
+        assert.equal(user.role, role);
+        assert.equal(user.organizationId, admin.user.organizationId);
+      }),
+    );
+    const users = [admin, ...(await Promise.all([1, 2, 3, 4, 5].map(login)))];
+    const [owner, analyst, viewer, , , other] = users.map((u) => u.token);
+    function socket(token) {
+      const s = connect(url, {
+        auth: { token },
+        transports: ["websocket"],
+        forceNew: true,
+        reconnection: false,
+      });
+      clients.push(s);
+      return s;
+    }
+    await Promise.all(users.map((u) => once(socket(u.token), "connect")));
+    await once(socket("invalid"), "connect_error");
+    const team = await request("auth/team", owner);
+    assert.equal(team.members.filter((m) => m.online).length, 5);
+    await request("auth/invite", analyst, {}, 403);
+    await request("ai-analyst/chat", null, {}, 401);
+    const target = { targetUserId: admin.user.organizationId };
+    await request("simulation/port-scan", viewer, target, 403);
+    await request("simulation/port-scan", other, target, 404);
+    const leaked = [];
+    clients[5].onAny((event) => leaked.push(event));
+    const events = clients.slice(0, 5).map((s) => once(s, "incident:created"));
+    const { result } = await request("simulation/port-scan", analyst, target);
+    for (const [record] of await Promise.all(events)) {
+      assert.equal(record._id, result.incident._id);
+      assert.equal(record.isSimulated, true);
+    }
+    const item = "incidents/" + result.incident._id;
+    const path = item + "/resolve";
+    const assignment = { assigneeId: users[1].user.id, version: 0 };
+    await request(
+      item,
+      owner,
+      { ...assignment, assigneeId: users[5].user.id },
+      400,
+      "PATCH",
+    );
+    await request(item, viewer, assignment, 403, "PATCH");
+    await request(item, owner, assignment, 200, "PATCH");
+    await request(item, analyst, assignment, 409, "PATCH");
+    await Promise.all(
+      [owner, analyst].map((token, i) =>
+        request(item, token, { note: "Evidence " + i }, 200, "PATCH"),
+      ),
+    );
+    assert.equal(
+      (await request("incidents", viewer)).incidents[0].notes.length,
+      2,
+    );
+    await request(path, other, {}, 404, "PUT");
+    await request(path, viewer, {}, 403, "PUT");
+    const statuses = await Promise.all(
+      [owner, analyst].map((token) => request(path, token, {}, 0, "PUT")),
+    );
+    assert.deepEqual(statuses.sort(), [200, 409]);
+    const summary = await request("dashboard", viewer);
+    assert.equal(summary.analytics.incidentStatus.RESOLVED, 0);
+    assert.equal(summary.statistics.labAlerts, 1);
+    assert.equal(
+      (await request("incidents", viewer)).incidents[0].status,
+      "RESOLVED",
+    );
+    assert.equal((await request("dashboard", other)).statistics.totalAlerts, 0);
+    assert.equal((await request("alerts", other)).alerts.length, 0);
+    assert.equal((await request("incidents", other)).incidents.length, 0);
+    const records = [
+      {
+        uid: "C001",
+        ts: 1700000000,
+        "id.orig_h": "192.0.2.3",
+        "id.resp_h": "192.0.2.7",
+      },
+      {
+        event_type: "alert",
+        timestamp: "2026-01-01T00:00:00Z",
+        src_ip: "192.0.2.1",
+        dest_ip: "192.0.2.2",
+        alert: { signature: "Test sensor signal", severity: 1 },
+      },
+    ];
+    await request("events", viewer, records, 403);
+    await request("events", owner, [records[0], {}], 400);
+    assert.equal((await request("events", analyst, records)).imported, 2);
+    assert.equal((await request("events", analyst, records)).duplicates, 2);
+    assert.equal((await request("events", other)).events.length, 0);
+    assert.equal((await request("dashboard", owner)).metrics.activeThreats, 1);
+    assert.deepEqual(leaked, []);
+    const disconnect = once(clients[2], "disconnect");
+    await request(
+      "auth/team/" + users[2].user.id,
+      owner,
+      { role: "viewer", status: "suspended" },
+      204,
+      "PATCH",
+    );
+    await disconnect;
+    await request("auth/profile", viewer, undefined, 401);
+    await request("dashboard/benchmark", users[3].token, undefined, 403);
+    const extra = await login(0);
+    const { sessions } = await request("auth/sessions", owner);
+    const second = sessions.find((s) => !s.current);
+    await request(
+      "auth/sessions/" + second._id,
+      other,
+      undefined,
+      404,
+      "DELETE",
+    );
+    await request(
+      "auth/sessions/" + second._id,
+      owner,
+      undefined,
+      204,
+      "DELETE",
+    );
+    await request("auth/profile", extra.token, undefined, 401);
+    await request("auth/logout", owner, {}, 204);
+    await request("auth/profile", owner, undefined, 401);
+    assert.equal(
+      (await request("incidents", (await login(0)).token)).incidents.find(
+        (i) => i.isSimulated,
+      ).status,
+      "RESOLVED",
+    );
+  },
+);

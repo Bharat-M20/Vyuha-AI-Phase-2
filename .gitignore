@@ -57,3 +57,4 @@ vyuha_backup/
 .DS_Store
 Thumbs.db
 Desktop.ini
+ai-service/saved_models/benchmark.json

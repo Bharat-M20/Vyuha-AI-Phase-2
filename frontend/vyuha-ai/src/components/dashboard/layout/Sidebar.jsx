@@ -1,6 +1,7 @@
-import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
+  MdGroups,
+  MdSensors,
   MdDashboard,
   MdSecurity,
   MdWarningAmber,
@@ -13,16 +14,13 @@ import {
 } from "react-icons/md";
 import { FaShieldAlt } from "react-icons/fa";
 import { useAuth } from "../../../hooks/useAuth";
-import Badge from "../../common/Badge";
 
 function Sidebar({ onCloseMobile }) {
   const navigate = useNavigate();
-  const { role, profile } = useAuth();
+  const { role, profile, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("role");
+    logout();
     navigate("/login", { replace: true });
   };
 
@@ -30,6 +28,9 @@ function Sidebar({ onCloseMobile }) {
     {
       label: "Operations",
       items: [
+        {
+          name: "Sensor events", path: "/events", icon: MdSensors,
+        },
         {
           name: "Dashboard",
           path: "/dashboard",
@@ -57,13 +58,16 @@ function Sidebar({ onCloseMobile }) {
           badge: "Copilot",
         },
         {
+          name: "Team", path: "/team", icon: MdGroups,
+        },
+        {
           name: "Activity Timeline",
           path: "/timeline",
           icon: MdHistory,
         },
       ],
     },
-    ...(role === "admin"
+    ...(["admin","analyst"].includes(role)
       ? [
           {
             label: "Management",
@@ -123,17 +127,9 @@ function Sidebar({ onCloseMobile }) {
           )}
         </div>
 
-        {/* System Health Status Banner */}
-        <div className="mx-3 mt-3 p-2 rounded-lg bg-slate-900/60 border border-slate-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span className="text-[11px] font-medium text-slate-300">
-              ML Engine Active
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-slate-400 bg-slate-800/80 px-1.5 py-0.5 rounded">
-            99.9% Uptime
-          </span>
+        <div className="mx-3 mt-3 p-2 rounded-lg bg-slate-900 border border-slate-800">
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Organization</p>
+          <p className="truncate text-sm">{profile?.organization}</p>
         </div>
 
         {/* Navigation Groups */}
@@ -213,7 +209,7 @@ function Sidebar({ onCloseMobile }) {
                 {profile?.name || "Operator"}
               </p>
               <p className="text-[10px] text-slate-400 capitalize">
-                {role === "admin" ? "Administrator" : "SOC Analyst"}
+                {role === "admin" ? "Administrator" : profile?.role === "viewer" ? "Viewer" : "SOC Analyst"}
               </p>
             </div>
           </div>

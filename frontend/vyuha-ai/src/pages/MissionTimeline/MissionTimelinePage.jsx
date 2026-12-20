@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import {useSocket} from "../../hooks/useSocket";
+import { useEffect, useMemo, useState } from "react";
 import {
   MdTimeline,
   MdLogin,
@@ -23,9 +24,9 @@ function MissionTimelinePage() {
   const fetchActivities = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       const response = await fetch(
-        "http://localhost:5000/api/dashboard/activities",
+        "/api/dashboard/activities",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -44,9 +45,16 @@ function MissionTimelinePage() {
     }
   };
 
+  const socket = useSocket();
   useEffect(() => {
     fetchActivities();
-  }, []);
+    socket.on("connect",fetchActivities);
+    socket.on("activity:created",fetchActivities);
+    return ()=>{
+      socket.off("connect",fetchActivities);
+      socket.off("activity:created",fetchActivities);
+    };
+  }, [socket]);
 
   const filteredActivities = useMemo(() => {
     return activities.filter((act) => {

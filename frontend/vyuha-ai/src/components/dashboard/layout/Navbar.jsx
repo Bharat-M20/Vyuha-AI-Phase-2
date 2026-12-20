@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   MdNotificationsNone,
   MdAccessTime,
   MdMenu,
-  MdCheckCircle,
   MdSecurity,
   MdSearch,
   MdOpenInNew,
@@ -17,7 +16,7 @@ import { useSocket } from "../../../hooks/useSocket";
 import { getAlerts } from "../../../services/alertService";
 
 function Navbar({ onToggleMobileSidebar }) {
-  const { profile } = useAuth();
+  const { profile, logout } = useAuth();
   const socket = useSocket();
   const navigate = useNavigate();
 
@@ -52,19 +51,9 @@ function Navbar({ onToggleMobileSidebar }) {
     };
 
     fetchRecent();
-  }, []);
-
-  // Real-time notification updates
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleNewAlert = (newAlert) => {
-      setRecentAlerts((prev) => [newAlert, ...prev.slice(0, 4)]);
-      setUnreadCount((prev) => prev + 1);
-    };
-
-    socket.on("alert:created", handleNewAlert);
-    return () => socket.off("alert:created", handleNewAlert);
+    const events = ["connect","alert:created","alert:resolved"];
+    events.forEach(event=>socket.on(event,fetchRecent));
+    return ()=>events.forEach(event=>socket.off(event,fetchRecent));
   }, [socket]);
 
   // Click outside to close menus
@@ -82,9 +71,7 @@ function Navbar({ onToggleMobileSidebar }) {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("role");
+    logout();
     navigate("/login", { replace: true });
   };
 
@@ -130,7 +117,7 @@ function Navbar({ onToggleMobileSidebar }) {
           </span>
           <div className="hidden md:flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span>Systems Nominal</span>
+            <span>{socket.connected ? "Connected" : "Reconnecting"}</span>
           </div>
         </div>
       </div>
@@ -156,7 +143,7 @@ function Navbar({ onToggleMobileSidebar }) {
       <div className="flex items-center gap-3 shrink-0">
         {/* Threat Level */}
         <div className="hidden lg:block">
-          <Badge text="Threat Level: Elevated" color="yellow" size="sm" />
+          <Badge text={unreadCount+" open alerts"} color="yellow" size="sm" />
         </div>
 
         {/* Live Clock */}
@@ -273,7 +260,7 @@ function Navbar({ onToggleMobileSidebar }) {
                 {displayName}
               </span>
               <span className="text-[10px] text-slate-400 capitalize">
-                {rawRole === "admin" ? "Security Admin" : "SOC Analyst"}
+                {rawRole === "admin" ? "Security Admin" : profile?.role === "viewer" ? "Viewer" : "SOC Analyst"}
               </span>
             </div>
             <MdKeyboardArrowDown size={16} className="text-slate-400 hidden sm:block" />
@@ -287,7 +274,7 @@ function Navbar({ onToggleMobileSidebar }) {
                 <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
                 <div className="mt-2">
                   <Badge
-                    text={rawRole === "admin" ? "Administrator" : "Analyst"}
+                    text={rawRole === "admin" ? "Administrator" : profile?.role === "viewer" ? "Viewer" : "Analyst"}
                     color={rawRole === "admin" ? "purple" : "blue"}
                     size="xs"
                   />
