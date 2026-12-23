@@ -17,7 +17,7 @@ import Button from "../../components/common/Button";
 function RegisterPage() {
   const navigate = useNavigate();
 
-  const [joining,setJoining] = useState(false);
+  const [joining,setJoining] = useState(null);
   const [organization,setOrganization] = useState("");
   const [inviteCode,setInviteCode] = useState("");
   const [name, setName] = useState("");
@@ -44,6 +44,7 @@ function RegisterPage() {
   const handleRegister = async (e) => {
     if (e) e.preventDefault();
 
+    if (joining === null) return;
     if (!name || !email || !password || !confirmPassword) {
       setError("Please fill out all registration fields.");
       return;
@@ -153,7 +154,7 @@ function RegisterPage() {
                 Create account
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Enter your details to create an operator profile
+                Joining an existing team? Choose Join with code. Only the first person should create the organization.
               </p>
             </div>
           </div>
@@ -162,15 +163,16 @@ function RegisterPage() {
             <div className="flex rounded-xl bg-slate-900 p-1">
               {["Create organization","Join with code"].map((text,i)=>
                 <button type="button" key={text} aria-pressed={joining===Boolean(i)}
-                  onClick={()=>setJoining(Boolean(i))}
+                  disabled={loading || Boolean(success)} onClick={()=>{setJoining(Boolean(i));setError("");}}
                   className={"flex-1 rounded-lg py-2 text-sm "+(joining===Boolean(i)?"bg-blue-600 text-white":"text-slate-400")}>{text}</button>)}
             </div>
+            {joining !== null && <>
             <label className="block text-xs text-slate-300">
               {joining?"Invitation code":"Organization name"}
               <input required maxLength={80} className="w-full mt-1.5 p-3 text-sm bg-slate-900 border border-slate-700 rounded-lg"
                 value={joining?inviteCode:organization} onChange={e=>(joining?setInviteCode:setOrganization)(e.target.value)}/>
             </label>
-            <p className="text-xs text-slate-400">{joining?"Use the email address your administrator invited.":"You will be the administrator of a new, independent team."}</p>
+            <p className="text-xs text-slate-400">{joining?"Use the invited email. Your code sets your Analyst or Viewer role.":"You will be an admin of a separate team, even if the name already exists."}</p>
             {/* Full Name */}
             <div>
               <label className="text-xs font-medium text-slate-300 block mb-1.5">
@@ -305,8 +307,9 @@ function RegisterPage() {
               loading={loading}
               endIcon={MdArrowForward}
             >
-              Create Account
+              {joining ? "Join team with invitation" : "Create new team as admin"}
             </Button>
+            </>}
           </form>
 
           {/* Login Link */}

@@ -10,10 +10,12 @@ def register(browser, name, email, invitation=None):
     page = browser.new_page()
     page.set_default_timeout(60000)
     page.goto(ORIGIN + "/register")
+    assert page.locator("button[type=submit]").count() == 0
     if invitation:
         page.get_by_text("Join with code", exact=True).click()
         page.get_by_label("Invitation code").fill(invitation)
     else:
+        page.get_by_text("Create organization", exact=True).click()
         page.get_by_label("Organization name").fill("Smoke test team")
     page.get_by_placeholder("Alex Rivera").fill(name)
     page.get_by_placeholder("alex@company.com").fill(email)
