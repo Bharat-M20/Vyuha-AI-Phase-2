@@ -57,7 +57,7 @@ def evaluate_families(truth, predicted):
             "recall": {k: report[k]["recall"] for k in sorted(set(truth))}}
 
 
-def train(train_frame, test_frame):
+def train(train_frame, test_frame, feedback=None):
     x, y = prepare(train_frame)
     h, truth = prepare(test_frame)
     # Compare the actual model inputs, including protocol, after float32 conversion.
@@ -67,6 +67,14 @@ def train(train_frame, test_frame):
     for labels in (y, truth):
         if "Normal" not in labels or len(set(labels)) < 3:
             raise ValueError("Need Normal and at least two attack families in both splits after filtering")
+    if feedback is not None:
+        extra, reviewed = prepare(feedback)
+        if len(extra) != len(feedback) or not set(reviewed).issubset(set(y)):
+            raise ValueError("Invalid feedback protocol or unknown attack family")
+        if not set(map(bytes, extra)).isdisjoint(map(bytes, h)):
+            raise ValueError("Feedback overlaps evaluation flows. Use an independent holdout")
+        x = np.concatenate([x, extra])
+        y = np.concatenate([y, reviewed])
     attack = y != "Normal"
     detection = train_tree(x, attack.astype(int))
     scores = detection.predict_proba(h)[:, 1]
@@ -97,6 +105,7 @@ def main():
     parser.add_argument("training_csv", type=Path)
     parser.add_argument("evaluation_csv", type=Path)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--feedback", type=Path, help="Reviewed flow CSV for training only")
     parser.add_argument("--dataset", required=True, help="Public display name for this training source")
     parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parents[3]
                         / "backend/src/modules/events/models")
@@ -104,7 +113,11 @@ def main():
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", args.version):
         parser.error("Use a short lowercase version with letters, digits and hyphens")
     paths = [args.training_csv, args.evaluation_csv]
-    model = train(*(pd.read_csv(path) for path in paths))
+    feedback = pd.read_csv(args.feedback) if args.feedback else None
+    model = train(*(pd.read_csv(path) for path in paths), feedback=feedback)
+    if args.feedback:
+        model["feedbackRows"] = len(feedback)
+        paths.append(args.feedback)
     model.update(version=args.version, dataset=args.dataset,
                  sha256=[hashlib.sha256(path.read_bytes()).hexdigest() for path in paths])
     args.directory.mkdir(parents=True, exist_ok=True)

@@ -1,3 +1,4 @@
+import { Collector, Findings, Feedback, ExportReviews } from "./Monitoring";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
@@ -10,17 +11,21 @@ import FlowAssessment, { ModelDetails } from "./FlowAssessment";
 
 const pending = (event) =>
   event.assessment?.review &&
+  event.feedback?.label !== "Normal" &&
   !event.incidentStatus &&
   event.severity !== "HIGH";
 const filters = {
   "All records": () => true,
   "Awaiting review": pending,
+  Patterns: (event) => event.assessment?.findings?.length,
+  Reviewed: (event) => !!event.feedback,
   Scored: (event) => !!event.assessment?.version,
   Unscored: (event) => !event.assessment?.version,
 };
 
 export default function EventsPage() {
-  const canEdit = ["admin", "analyst"].includes(useAuth().role);
+  const { role } = useAuth();
+  const canEdit = ["admin", "analyst"].includes(role);
   const socket = useSocket();
   const [feed, setFeed] = useState({ events: [] });
   const [message, setMessage] = useState("");
@@ -41,12 +46,18 @@ export default function EventsPage() {
     let timer;
     const changed = (activity) => {
       if (
-        ["SENSOR_IMPORT", "FLOW_REVIEW", "INCIDENT_RESOLVED"].includes(
-          activity.action,
-        )
+        [
+          "SENSOR_IMPORT",
+          "FLOW_REVIEW",
+          "INCIDENT_RESOLVED",
+          "FLOW_LABELED",
+        ].includes(activity.action)
       ) {
-        clearTimeout(timer);
-        timer = setTimeout(refresh, 250);
+        if (!timer)
+          timer = setTimeout(() => {
+            timer = null;
+            refresh();
+          }, 350);
       }
     };
     refresh();
@@ -113,10 +124,12 @@ export default function EventsPage() {
   return (
     <CommandCenterLayout>
       <SectionHeader
+        actions={role === "admin" && <ExportReviews />}
         title="Sensor events"
         tag="Detection"
         subtitle="The latest 100 records by observation time. Model suggestions require human review."
       />
+      <Collector admin={role === "admin"} />
       <ModelDetails model={feed.model} />
       {canEdit && (
         <form
@@ -184,14 +197,23 @@ export default function EventsPage() {
           >
             <div className="space-y-1 break-words min-w-0">
               <div className="text-xs text-slate-400">
+                {item.streamed && "Stream · "}
                 {item.source} · {new Date(item.observedAt).toLocaleString()}{" "}
                 {item.severity}
               </div>
               <p className="font-medium">{item.description}</p>
               <code className="text-slate-300 text-xs">
                 {item.from} → {item.to}
+                {item.port ? " · Port " + item.port : ""}
               </code>
               <FlowAssessment assessment={item.assessment} />
+              <Findings assessment={item.assessment} />
+              <Feedback
+                item={item}
+                labels={feed.labels}
+                editable={canEdit}
+                refresh={refresh}
+              />
             </div>
             <div className="flex items-center gap-4 flex-wrap">
               {item.assessment?.risk != null && (

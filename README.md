@@ -69,9 +69,51 @@ For a quick check in a **disposable test organization**, import [examples/zeek-r
 Scoring supports TCP and UDP. It requires nonnegative measurements and at least one originating packet. For Suricata, elapsed time runs from flow.start to the alert timestamp. Missing measurements, an unsupported protocol or an unavailable model leave the record unscored with a reason. Prior records retain their original assessments. Reimporting an existing event skips it, even after a model change.
 
 - Open **Active model** to check the selected version, held-out results and class recall. Expand any scored row to see the six measured inputs. Scores are uncalibrated. A 100% score can occur in a pure training leaf and does not establish malicious activity.
-- **Awaiting review** shows flags at or above 95% without an incident. An admin or analyst can select **Open incident** after checking the underlying evidence. The server permits one incident per event, even during concurrent requests. Viewers can inspect results. Opening or resolving an incident does not block traffic.
-- Suricata alerts retain their original severity. Severity 1 opens an incident automatically even if the model score is low or missing. Other levels create alerts. Risk is the higher of the rounded score out of 100 and the sensor floor of 90, 60 or 30 for high, medium or low. Choose **Open by risk first** in Incidents to prioritize open work, using severity for incidents without a score.
+- **Awaiting review** shows pending model flags at or above 95%, behavioral anomalies and correlated patterns without an incident. An admin or analyst can select **Open incident** after checking the underlying evidence. The server permits one incident per event, even during concurrent requests. Viewers can inspect results. Opening or resolving an incident does not block traffic.
+- Suricata alerts retain their original severity. Severity 1 opens an incident automatically even if the model score is low or missing. Other levels create alerts. Risk uses the highest of the rounded score out of 100, the applicable sensor floor (90, 60 or 30 for high, medium or low) and any behavioral or correlation floor. Choose **Open by risk first** in Incidents to prioritize open work, using severity for incidents without a score.
 - Only import authorized logs. The latest 100 records appear by observation time. Events are deduplicated per organization. Alerts and incidents affect operational metrics. Writes span multiple documents without a transaction, so check for partial records after a database failure.
+
+### Continuous monitoring
+
+The included Python 3 collector follows a growing JSON log. Run it on a machine with read access to an authorized Zeek conn.log or Suricata eve.json. The sensor handles network capture. The collector reads one file, skips unrelated EVE event types, and sends complete lines to `POST /api/ingest`. You can run a separate process per log.
+
+1. In **Sensor events**, an admin selects **Create collector key**. Copy the key before leaving. It allows ingestion for that organization only. The server stores a digest. One key can be active per organization. Revoking it stops all associated collectors. The issuing admin and organization must remain active.
+2. Run the command below in PowerShell from the repository root, using the path to your sensor JSON log. Enter the key at the hidden prompt. For managed services you can instead supply the VYUHA_COLLECTOR_KEY environment variable through a secret manager.
+3. Leave the process running. Use **Log collector** to check activity. A heartbeat is sent every 30 seconds. A check-in older than 90 seconds shows as stale. Status reflects the last contact for the shared key. It does not confirm packets are arriving.
+
+```powershell
+py tools/stream_logs.py "C:\sensors\conn.log"
+```
+
+The default URL is http://127.0.0.1:8080. For a remote server supply a trusted HTTPS origin with `--server`. Redirects are disabled. The collector starts at the end of the log on the first run. Add `--from-start` to include existing lines. Checkpoints in the user's home directory are specific to the server and log path. Use a distinct `--state` file per organization and process. Complete lines resume after restart. Changed file identities, truncation or a changed checkpoint suffix restart reading at byte zero. Keep rotated logs for reconciliation because rotation between polls can miss unread lines.
+
+Transient failures retry with backoff. Duplicate records are skipped by the server. Invalid JSON or rejected rows are reported and skipped. Lines over 95 KB stop collection. Inspect the collector output and provision log retention according to local policy. This deployment targets low-volume teams. Each imported row creates an activity log and live updates.
+
+### Try all six features in a disposable organization
+
+Use a fresh test organization. The included examples create ordinary records. Create a collector key and run this test from the repository root.
+
+```powershell
+py tools/stream_logs.py examples/monitor.ndjson --from-start --once
+```
+
+The first run imports 11 synthetic observations. The last one sends 120,000 bytes after ten flows with a median of 345 bytes. It also completes a sequence of five distinct destination ports. In **Patterns**, check the **Behavior** and **Correlation** evidence and follow the [MITRE ATT&CK T1046](https://attack.mitre.org/techniques/T1046/) link. Open an incident, add a note, then select **Download investigation report** in its details. The server generates a text report using current case data, sample observations, notes and review guidance. It labels simulations separately. Only team members with access to the incident can retrieve it. Treat exported reports as sensitive.
+
+**How detections work**
+
+Each incoming event uses up to 200 previously stored observations for the same organization and source address in the preceding seven days. The server sorts each batch by observation time. Findings are snapshots. Late arrivals and concurrent batches do not recompute earlier results.
+
+- The volume rule compares 10–50 earlier measured flows of the same sensor type and protocol. Sent bytes must exceed 65,536, five times the median, and the median plus six scaled median absolute deviations. This is a heuristic.
+- Correlation flags at least five distinct destination ports between the same hosts or three Suricata alerts between them within five minutes. Use numeric `id.resp_p` or `dest_port` for port correlation. A finding raises review priority to at least 80. It does not automatically block traffic.
+- Port fan-out suggests T1046. Suricata rule metadata in `alert.metadata.mitre_technique_id` can supply T1046, T1110, T1071, T1041 or T1190. These technique suggestions require validation. A metadata tag alone does not raise risk.
+
+### Analyst feedback
+
+In **Sensor events**, admins and analysts can use **Label for retraining** on a scored flow and select the verified class. The latest label and reviewer appear alongside the original prediction. Concurrent edits require a refresh. Normal clears a pending review and preserves existing incidents. Labels do not change the running model.
+
+An admin can **Export labels** for up to 10,000 reviewed flows in the organization. The CSV contains the six input fields and reviewed class. It excludes IP addresses, notes, timestamps and identities. Keep the file private. Never use the synthetic demo labels for a deployed model. Inspect labels for errors and duplicate examples before training. Models are shared across organizations, so only train on records authorized for that use.
+
+To include reviewed rows, save the CSV in ai-service/datasets and append `--feedback datasets/reviewed-flows.csv` to the training command below. Feedback augments training only. Unknown classes and matches against the retained evaluation set stop training. Evaluate on an independent holdout and compare the candidate before activation.
 
 ### Model evidence and limits
 
@@ -148,17 +190,19 @@ The existing training pipeline uses a stratified random split. Validate generali
 
 ## Verification
 
+- From the repository root run `python tests/test_stream.py` to test checkpoints, rotation, retry handling and batching.
+
 - In backend run `npm test` with an isolated local MongoDB instance. TEST_MONGO_URI defaults to mongodb://127.0.0.1:27017. Tests create and drop a unique temporary database.
 - In frontend/vyuha-ai run `npm run lint` and `npm run build`.
 - In ai-service run `python -m unittest app.tests.test_phase2 app.tests.test_sensor`. Tests use synthetic data and model doubles. Install the benchmark dependencies to include the SHAP test.
 
 ## Deployment limits
 
-Use one Node instance. Presence and socket revocation are local to that instance. Cross-instance messaging, distributed rate limiting, email verification, MFA, recovery, live sensor streaming, production secret management and externally validated models remain future work. Before sharing over the internet, provision TLS with WebSocket forwarding, authenticated database access, monitoring and backups. Configure a separate Phase 2 database for all users.
+Use one Node instance. Presence and socket revocation are local to that instance. Cross-instance messaging, distributed rate limiting, email verification, MFA, recovery, production secret management and externally validated models remain future work. Before sharing over the internet, provision TLS with WebSocket forwarding, authenticated database access, monitoring and backups. Configure a separate Phase 2 database for all users.
 
 ### Browser smoke test
 
-Run this against a disposable local instance. The test registers an admin, analyst and viewer in separate browser contexts. It checks the live roster, simulates a lock for the viewer, verifies a reset by the analyst and checks that the viewer receives a note without editing access. It also verifies benchmark navigation, role restrictions, threshold controls, matrix display, JSON export, scored log import and escalation to a linked incident. Use the default flow-v1 model for the test. It leaves that organization and its test data in the local database.
+Run this against a disposable local instance. The test registers an admin, analyst and viewer in separate browser contexts. It checks the live roster, simulates a lock for the viewer, verifies a reset by the analyst and checks that the viewer receives a note without editing access. It also verifies benchmark navigation, role restrictions, threshold controls, matrix display, JSON export, scored log import, escalation to a linked incident, report downloads, collector ingestion, pattern detection, analyst feedback, CSV export and key revocation. Use the default flow-v1 model for the test. It leaves that organization and its test data in the local database.
 
 ```sh
 python -m pip install playwright

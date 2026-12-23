@@ -305,6 +305,72 @@ test(
     assert.deepEqual(linked[0].assessment, flagged.assessment);
     assert.equal((await request("events", other)).events.length, 0);
     assert.deepEqual(leaked, []);
+    await request("events/collector", analyst, {}, 403);
+    const { key } = await request("events/collector", owner, {}, 201);
+    await request("events/collector", owner, {}, 409);
+    await request("events", key, undefined, 401);
+    await request("ingest", owner, {}, 401);
+    await request("ingest", key, { heartbeat: true }, 204);
+    assert.ok((await request("events/collector", viewer)).collector.lastSeen);
+    assert.equal((await request("events/collector", other)).collector, null);
+    const batch = [0, 1, 2, 3, 4].map((i) => ({
+      ...flow,
+      uid: "port-" + i,
+      ts: 1700000600 + i,
+      "id.resp_p": 8000 + i,
+      duration: 3,
+      orig_pkts: 8,
+      resp_pkts: 10,
+      orig_ip_bytes: 345,
+      resp_ip_bytes: 4073,
+    }));
+    assert.equal((await request("ingest", key, batch.reverse())).flagged, 1);
+    assert.equal((await request("ingest", key, batch)).duplicates, 5);
+    const finding = (await request("events", viewer)).events.find(e => e.port === 8004);
+    assert.equal(finding.assessment.findings[0].technique, "T1046");
+    assert.equal(finding.streamed, true);
+    const { incident: correlated } = await request(
+      "events/" + finding._id + "/incident",
+      analyst,
+      {},
+      201,
+    );
+    const report = "incidents/" + correlated._id + "/report";
+    await request(report, other, undefined, 404);
+    const pathToFeedback = "events/" + finding._id + "/feedback";
+    const review = { label: "Normal", version: 0 };
+    await request(pathToFeedback, viewer, review, 403, "PUT");
+    await request(pathToFeedback, other, review, 409, "PUT");
+    await request(
+      pathToFeedback,
+      analyst,
+      { ...review, label: "=1+2" },
+      400,
+      "PUT",
+    );
+    await request(pathToFeedback, analyst, review, 200, "PUT");
+    await request(pathToFeedback, owner, review, 409, "PUT");
+    await request("events/feedback.csv", analyst, undefined, 403);
+    await request("events/feedback.csv", other, undefined, 404);
+    async function download(path, token) {
+      const response = await fetch(url + "/api/" + path, {
+        headers: { Authorization: "Bearer " + token },
+      });
+      assert.equal(response.status, 200);
+      return response.text();
+    }
+    const text = await download(report, viewer);
+    assert.match(text, /T1046/);
+    assert.match(text, /Connection port-0/);
+    assert.match(text, /Latest analyst label · Normal/);
+    const csv = await download("events/feedback.csv", owner);
+    assert.equal(
+      csv,
+      "proto,dur,spkts,dpkts,sbytes,dbytes,attack_cat\ntcp,3,8,10,345,4073,Normal\n",
+    );
+    await request("events/collector", owner, undefined, 204, "DELETE");
+    await request("ingest", key, batch, 401);
+    assert.deepEqual(leaked, []);
     const disconnect = once(clients[2], "disconnect");
     await request(
       "auth/team/" + users[2].user.id,

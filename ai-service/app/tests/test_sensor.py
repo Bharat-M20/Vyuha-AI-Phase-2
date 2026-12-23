@@ -43,3 +43,14 @@ class SensorTrainingTests(unittest.TestCase):
         for column, value in [("dur", -1), ("spkts", 0), ("dbytes", 1.5), ("sbytes", np.inf)]:
             with self.assertRaises(ValueError):
                 prepare(self.flows.assign(**{column: value}))
+
+    def test_feedback_only_augments_training(self):
+        test = self.flows.assign(dur=self.flows.dur + 300)
+        reviewed = self.flows.iloc[:3].assign(dur=[720, 721, 722])
+        model = train(self.flows, test, reviewed)
+        self.assertEqual(model["metrics"]["trainRows"], 303)
+        self.assertEqual(model["metrics"]["testRows"], 300)
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            train(self.flows, test, test.iloc[:1])
+        with self.assertRaisesRegex(ValueError, "unknown"):
+            train(self.flows, test, reviewed.assign(attack_cat="Unknown"))

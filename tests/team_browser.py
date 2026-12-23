@@ -2,6 +2,10 @@
 import json
 import os
 import re
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 from playwright.sync_api import sync_playwright
 
@@ -122,6 +126,36 @@ def test_team():
             viewer.get_by_text("Risk 100/100 · flow-v1").wait_for()
             viewer.get_by_title("Inspect Details").click()
             viewer.get_by_role("dialog").get_by_text(re.compile("Suggested class Backdoor")).wait_for()
+            with viewer.expect_download() as result:
+                viewer.get_by_role("button", name="Download investigation report").click()
+            assert "Connection flow-check" in result.value.path().read_text()
+            viewer.get_by_role("button", name="Close modal").click()
+            navigate(viewer, "events")
+            assert viewer.get_by_role("button", name="Create collector key").count() == 0
+            admin.get_by_role("button", name="Create collector key").click()
+            key = admin.get_by_label("Collector key", exact=True).input_value()
+            admin.get_by_role("button", name="Hide key").click()
+            with TemporaryDirectory() as folder:
+                command = [sys.executable, "tools/stream_logs.py", "examples/monitor.ndjson",
+                           "--server", ORIGIN, "--state", str(Path(folder) / "state.json"),
+                           "--from-start", "--once"]
+                for _ in range(2):
+                    subprocess.run(command, check=True, env={**os.environ, "VYUHA_COLLECTOR_KEY": key})
+            viewer.get_by_text(re.compile("Possible ATT&CK T1046")).wait_for()
+            viewer.get_by_text(re.compile("120000 outgoing bytes")).wait_for()
+            analyst.get_by_role("button", name="Patterns · 1").click()
+            analyst.get_by_text("Label for retraining", exact=True).click()
+            analyst.get_by_label("Verified class").select_option("Normal")
+            analyst.get_by_role("button", name="Save label").click()
+            admin.get_by_text(re.compile("Reviewed · Normal")).wait_for()
+            with admin.expect_download() as result:
+                admin.get_by_role("button", name="Export labels").click()
+            rows = result.value.path().read_text().splitlines()
+            assert len(rows) == 2 and rows[1].endswith(",Normal")
+            assert "192.0.2" not in rows[1]
+            admin.get_by_role("button", name="Revoke key").click()
+            admin.get_by_role("button", name="Stop collector and revoke").click()
+            admin.get_by_role("button", name="Create collector key").wait_for()
         finally:
             browser.close()
 

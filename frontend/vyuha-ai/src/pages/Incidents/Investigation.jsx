@@ -1,3 +1,4 @@
+import { download } from "../../services/download";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import Button from "../../components/common/Button";
@@ -29,6 +30,18 @@ export default function Investigation({ incident, editable, refresh }) {
   }
   return (
     <section className="space-y-3">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          download(
+            "/incidents/" + incident._id + "/report",
+            "investigation-" + incident._id + ".txt",
+          ).catch(() => setError("Report unavailable."))
+        }
+      >
+        Download investigation report
+      </Button>
       <label className="flex justify-between items-center">
         Assigned investigator
         <select

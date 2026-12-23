@@ -1,0 +1,11 @@
+{"ts":1700001000,"uid":"monitor-00","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001001,"uid":"monitor-01","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001002,"uid":"monitor-02","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001003,"uid":"monitor-03","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001004,"uid":"monitor-04","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001005,"uid":"monitor-05","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001006,"uid":"monitor-06","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":443}
+{"ts":1700001007,"uid":"monitor-07","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":8007}
+{"ts":1700001008,"uid":"monitor-08","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":8008}
+{"ts":1700001009,"uid":"monitor-09","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":345,"resp_ip_bytes":4073,"id.resp_p":8009}
+{"ts":1700001010,"uid":"monitor-10","id.orig_h":"192.0.2.11","id.resp_h":"192.0.2.21","proto":"tcp","duration":3,"orig_pkts":8,"resp_pkts":10,"orig_ip_bytes":120000,"resp_ip_bytes":4073,"id.resp_p":8010}

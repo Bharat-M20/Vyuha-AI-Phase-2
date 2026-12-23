@@ -30,7 +30,8 @@ export function ModelDetails({ model }) {
           <p>
             Risk uses the higher of the rounded model score and the sensor
             priority. High, medium and low alerts carry 90, 60 and 30 points. A
-            model flag alone never opens an incident.
+            behavioral anomaly or correlation raises the minimum to 80. Model
+            flags alone never open incidents.
           </p>
           <p>
             On {metrics.testRows.toLocaleString()} held-out flows the review

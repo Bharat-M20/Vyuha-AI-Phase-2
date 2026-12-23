@@ -1,3 +1,4 @@
+import {Findings} from "../Events/Monitoring";
 import { useSearchParams } from "react-router-dom";
 import FlowAssessment from "../Events/FlowAssessment";
 import Investigation from "./Investigation";
@@ -330,6 +331,7 @@ function IncidentsPage() {
               <div className="rounded-lg p-3 bg-slate-900 border border-slate-800">
                 <p className="text-sm mb-1">Sensor risk · {selectedIncident.assessment.risk}/100</p>
                 <FlowAssessment assessment={selectedIncident.assessment}/>
+                <Findings assessment={selectedIncident.assessment}/>
               </div>
             )}
             <Investigation key={selectedIncident._id} incident={selectedIncident} editable={canResolve} refresh={fetchIncidents}/>

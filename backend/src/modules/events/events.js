@@ -1,3 +1,6 @@
+import { analyze, sensorContext } from "./detection.js";
+import { collectorRoutes } from "./collector.js";
+import { feedbackRoutes, labels } from "./feedback.js";
 import { assess, modelInfo } from "./scoring.js";
 import assessmentSchema from "./assessmentSchema.js";
 import Incident from "../incidents/models/Incident.js";
@@ -20,13 +23,23 @@ const schema = new mongoose.Schema(
     to: String,
     description: String,
     severity: String,
+    port: Number,
+    streamed: Boolean,
+    feedback: {
+      type: new mongoose.Schema(
+        { label: String, by: String, at: Date },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     assessment: assessmentSchema,
   },
   { timestamps: true },
 );
 schema.index({ organizationId: 1, fingerprint: 1 }, { unique: true });
 schema.index({ organizationId: 1, observedAt: -1 });
-const Event = mongoose.model("SensorEvent", schema);
+schema.index({ organizationId: 1, from: 1, observedAt: -1 });
+export const Event = mongoose.model("SensorEvent", schema);
 
 function normalize(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -69,6 +82,7 @@ function normalize(raw) {
     return null;
   return {
     ...record,
+    ...sensorContext(raw, record.source),
     assessment: assess(raw, record),
     fingerprint: createHash("sha256")
       .update(JSON.stringify(record))
@@ -77,6 +91,8 @@ function normalize(raw) {
 }
 
 const router = express.Router();
+collectorRoutes(router);
+feedbackRoutes(router, Event);
 router.get("/", async (req, res) => {
   const events = await Event.find({ organizationId: req.user.organizationId })
     .sort({ observedAt: -1 })
@@ -97,6 +113,7 @@ router.get("/", async (req, res) => {
       incidentStatus: statuses.get(String(event._id)),
     })),
     model: modelInfo,
+    labels,
   });
 });
 
@@ -105,10 +122,14 @@ router.post("/:id/incident", roles("admin", "analyst"), async (req, res) => {
   const event = await Event.findOne({ organizationId, _id: req.params.id });
   if (!event)
     return res.status(404).json({ message: "Sensor event not found" });
-  if (!event.assessment?.review || event.severity === "HIGH")
+  if (
+    !event.assessment?.review ||
+    event.feedback?.label === "Normal" ||
+    event.severity === "HIGH"
+  )
     return res
       .status(409)
-      .json({ message: "This event is not awaiting ML review" });
+      .json({ message: "This event is not awaiting review" });
   let incident;
   try {
     incident = await createIncident({
@@ -134,7 +155,7 @@ router.post("/:id/incident", roles("admin", "analyst"), async (req, res) => {
   });
   res.status(201).json({ incident });
 });
-router.post("/", roles("admin", "analyst"), async (req, res) => {
+export async function ingest(req, res) {
   const { organizationId, userId } = req.user;
   const rows = Array.isArray(req.body) ? req.body : [req.body];
   if (!rows.length || rows.length > 100)
@@ -147,10 +168,28 @@ router.post("/", roles("admin", "analyst"), async (req, res) => {
   let imported = 0;
   let scored = 0;
   let flagged = 0;
+  records.sort((a, b) => a.observedAt - b.observedAt);
   for (const record of records) {
+    const previous = await Event.find({
+      organizationId,
+      from: record.from,
+      observedAt: {
+        $gte: new Date(record.observedAt.getTime() - 7 * 86400000),
+        $lte: record.observedAt,
+      },
+    })
+      .sort({ observedAt: -1, _id: -1 })
+      .limit(200)
+      .select("observedAt source to port severity assessment.values")
+      .lean();
+    analyze(record, previous);
     let event;
     try {
-      event = await Event.create({ ...record, organizationId });
+      event = await Event.create({
+        ...record,
+        organizationId,
+        streamed: !!req.collector,
+      });
     } catch (error) {
       if (error.code === 11000) continue;
       throw error;
@@ -182,9 +221,14 @@ router.post("/", roles("admin", "analyst"), async (req, res) => {
     await createLog({
       ...scope,
       action: "SENSOR_IMPORT",
-      details: record.source + " · " + record.description,
+      details:
+        (req.collector ? "Stream · " : "") +
+        record.source +
+        " · " +
+        record.description,
     });
   }
   res.json({ imported, scored, flagged, duplicates: rows.length - imported });
-});
+}
+router.post("/", roles("admin", "analyst"), ingest);
 export default router;
