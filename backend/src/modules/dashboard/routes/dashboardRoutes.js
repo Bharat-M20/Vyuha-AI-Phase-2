@@ -13,14 +13,20 @@ router.get("/", getDashboard);
 router.get("/activities", getRecentActivities);
 // Shared deployment benchmark only. Never read tenant captures via this endpoint.
 router.get("/benchmark", roles("admin", "analyst"), async (req, res) => {
+  const source = req.query.source ?? "local";
+  if (source !== "local" && source !== "reference") {
+    return res.status(400).json({ message: "Unknown benchmark source" });
+  }
   const file = new URL(
-    "../../../../../ai-service/saved_models/benchmark.json",
+    source === "reference"
+      ? "../unsw-reference.json"
+      : "../../../../../ai-service/saved_models/benchmark.json",
     import.meta.url,
   );
   try {
     res.json(JSON.parse(await readFile(file, "utf8")));
   } catch (err) {
-    if (err.code === "ENOENT") return res.json(null);
+    if (err.code === "ENOENT" && source === "local") return res.json(null);
     throw err;
   }
 });

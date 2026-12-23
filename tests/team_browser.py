@@ -78,6 +78,28 @@ def test_team():
             admin.get_by_text("Add note", exact=True).click()
             viewer.get_by_text("Check evidence", exact=True).wait_for()
             assert viewer.get_by_label("Investigation note").count() == 0
+
+            assert viewer.locator('a[href="/models"]').count() == 0
+            viewer.goto(ORIGIN + "/models")
+            viewer.wait_for_url("**/dashboard")
+            admin.get_by_role("button", name="Close modal").click()
+            navigate(admin, "models")
+            admin.get_by_text("Classifier ranking", exact=True).wait_for()
+            admin.get_by_role("button", name="Random forest", exact=True).click()
+            admin.get_by_text("What influenced the score?", exact=True).wait_for()
+            counts = admin.locator("dl").inner_text()
+            admin.get_by_label("Attack score threshold").press("ArrowRight")
+            assert admin.locator("dl").inner_text() != counts
+            admin.get_by_role("button", name="Show confusion matrix").click()
+            admin.get_by_text("Confusion matrix", exact=True).wait_for()
+            with admin.expect_download() as download:
+                admin.get_by_role("button", name="Download JSON").click()
+            assert download.value.suggested_filename == "vyuha-reference-benchmark.json"
+            admin.get_by_role("button", name="Local report").click()
+            admin.get_by_text("UNSW-NB15 · Public benchmark", exact=True).wait_for(state="hidden")
+            navigate(analyst, "models")
+            analyst.get_by_role("button", name="Gradient boosting", exact=True).click()
+            analyst.get_by_text("Feature effects unavailable", exact=True).wait_for()
         finally:
             browser.close()
 

@@ -8,6 +8,7 @@ import {
   MdHistory,
   MdAssessment,
   MdScience,
+  MdInsights,
   MdLogout,
   MdClose,
   MdSmartToy,
@@ -76,6 +77,11 @@ function Sidebar({ onCloseMobile }) {
                 name: "Security Reports",
                 path: "/reports",
                 icon: MdAssessment,
+              },
+              {
+                name: "Model comparison",
+                path: "/models",
+                icon: MdInsights,
               },
               {
                 name: "Threat Simulation",

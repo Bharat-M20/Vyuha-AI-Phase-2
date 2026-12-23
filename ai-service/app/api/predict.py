@@ -1,5 +1,5 @@
 import traceback
-from typing import Optional, Dict, Any, List
+from typing import Literal, Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import pandas as pd
@@ -8,11 +8,15 @@ from app.inference.ai_engine import AIEngine
 router = APIRouter()
 engine = AIEngine()
 
-class PredictionRequest(BaseModel):
+class RiskContext(BaseModel):
+    assetCriticality: Literal["standard", "high", "critical"] = "standard"
+
+
+class PredictionRequest(RiskContext):
     features: List[float]
     model: Optional[str] = "ensemble"
 
-class EventPredictionRequest(BaseModel):
+class EventPredictionRequest(RiskContext):
     eventType: str
     attemptCount: Optional[int] = 1
     ports: Optional[List[int]] = None
@@ -31,7 +35,8 @@ def predict(request: PredictionRequest):
             [request.features],
             columns=engine.feature_names
         )
-        result = engine.predict(sample, model_preference=request.model or "ensemble")
+        result = engine.predict(sample, model_preference=request.model or "ensemble",
+                                asset_criticality=request.assetCriticality)
         return result
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid input or unavailable model")
@@ -53,7 +58,7 @@ def predict_event(request: EventPredictionRequest):
             "metadata": request.metadata or {},
         }
         sample = engine.map_event_to_features(event_dict)
-        result = engine.predict(sample)
+        result = engine.predict(sample, asset_criticality=request.assetCriticality)
         return {**result, "isSimulated": True}
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid input or unavailable model")

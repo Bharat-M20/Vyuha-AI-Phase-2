@@ -86,7 +86,8 @@ class AIEngine:
 
         return pd.DataFrame([features], columns=self.feature_names)
 
-    def predict(self, sample: pd.DataFrame, model_preference: str = "ensemble"):
+    def predict(self, sample: pd.DataFrame, model_preference: str = "ensemble",
+                asset_criticality: str = "standard"):
         if model_preference not in ("ensemble", "rf", "xgb"):
             raise ValueError("Unknown model")
         if model_preference == "xgb" and self.xgb is None:
@@ -99,13 +100,17 @@ class AIEngine:
 
         # Match probability columns to the persisted label encoder explicitly.
         distribution = np.zeros(len(self.encoder.classes_))
-        for _, model in models:
-            distribution[np.asarray(model.classes_, dtype=int)] += model.predict_proba(sample)[0]
+        benign = self.encoder.transform(["BENIGN"])[0]
+        model_scores = {}
+        for name, model in models:
+            aligned = np.zeros_like(distribution)
+            aligned[np.asarray(model.classes_, dtype=int)] = model.predict_proba(sample)[0]
+            distribution += aligned
+            model_scores[name] = float(np.clip(1 - aligned[benign], 0, 1))
         distribution /= len(models)
         chosen_idx = int(distribution.argmax())
         confidence = float(distribution[chosen_idx])
         model_name = " + ".join(name for name, _ in models)
-        benign = self.encoder.transform(["BENIGN"])[0]
         malicious = float(np.clip(1 - distribution[benign], 0, 1))
 
         # Decode attack label
@@ -132,7 +137,7 @@ class AIEngine:
         iso_pred = self.iso.predict(sample)[0]
         anomaly = bool(iso_pred == -1)
 
-        risk_score, risk_level = self.risk.calculate(malicious, anomaly)
+        assessment = self.risk.assess(malicious, anomaly, asset_criticality)
 
         return {
             "prediction": "ATTACK" if threat_type != "BENIGN" else "BENIGN",
@@ -142,8 +147,9 @@ class AIEngine:
             "confidencePercent": round(confidence * 100.0, 2),
             "anomaly": anomaly,
             "maliciousProbability": round(malicious, 5),
-            "riskScore": risk_score,
-            "riskLevel": risk_level,
+            **assessment,
+            "modelAttackScores": model_scores,
+            "modelsDisagree": min(model_scores.values()) < 0.5 <= max(model_scores.values()),
             "model": model_name,
         }
 

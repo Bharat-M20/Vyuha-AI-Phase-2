@@ -95,6 +95,23 @@ test(
     );
     const users = [admin, ...(await Promise.all([1, 2, 3, 4, 5].map(login)))];
     const [owner, analyst, viewer, , , other] = users.map((u) => u.token);
+    const reference = "dashboard/benchmark?source=reference";
+    await request(reference, null, undefined, 401);
+    await request(reference, viewer, undefined, 403);
+    await request("dashboard/benchmark?source=unknown", owner, undefined, 400);
+    const benchmark = await request(reference, analyst);
+    assert.equal(benchmark.dataset, "unsw-nb15");
+    assert.equal(benchmark.trainRows, 175341);
+    assert.equal(benchmark.testRows + benchmark.excludedOverlap, 82332);
+    assert.equal(benchmark.models.length, 6);
+    for (const model of benchmark.models) {
+      assert.equal(
+        model.confusion.flat().reduce((a, b) => a + b),
+        benchmark.testRows,
+      );
+      assert.equal(model.operatingPoints[9].threshold, 0.5);
+    }
+    assert.equal(benchmark.models.filter((m) => m.explanation).length, 3);
     function socket(token) {
       const s = connect(url, {
         auth: { token },

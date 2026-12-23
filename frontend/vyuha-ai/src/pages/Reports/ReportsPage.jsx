@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -425,12 +426,13 @@ function AIReport() {
   useEffect(()=>{
     api.get("/dashboard/benchmark").then(({data})=>{
       setReport(data);
-      if (!data) setMessage("No benchmark available. Evaluate separate training and test captures to populate this report.");
+      if (!data) setMessage("No local report yet. Explore the public benchmark or run an evaluation on separate labeled captures.");
     }).catch(()=>setMessage("Could not load benchmark."));
   },[]);
   const pct=value=>(value*100).toFixed(2)+"%";
   return <ReportContainer title="Classifier comparison" badge="Offline evaluation"
     subtitle="Shared benchmark results. Live detection performance may differ.">
+    <Link className="text-sm text-sky-300 hover:underline" to="/models">Explore model comparison and UNSW-NB15 results →</Link>
     {!report ? <p className="text-sm text-slate-400">{message}</p> : <>
       <p className="text-sm">{report.trainRows} training rows · {report.testRows} evaluation rows · {new Date(report.evaluatedAt).toLocaleString()}</p>
       <div className="overflow-x-auto">
