@@ -1,3 +1,6 @@
+import { assess, modelInfo } from "./scoring.js";
+import assessmentSchema from "./assessmentSchema.js";
+import Incident from "../incidents/models/Incident.js";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import express from "express";
@@ -17,6 +20,7 @@ const schema = new mongoose.Schema(
     to: String,
     description: String,
     severity: String,
+    assessment: assessmentSchema,
   },
   { timestamps: true },
 );
@@ -65,6 +69,7 @@ function normalize(raw) {
     return null;
   return {
     ...record,
+    assessment: assess(raw, record),
     fingerprint: createHash("sha256")
       .update(JSON.stringify(record))
       .digest("hex"),
@@ -75,8 +80,59 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   const events = await Event.find({ organizationId: req.user.organizationId })
     .sort({ observedAt: -1 })
-    .limit(100);
-  res.json({ events });
+    .limit(100)
+    .lean();
+  const linked = await Incident.find({
+    organizationId: req.user.organizationId,
+    sensorEventId: { $in: events.map((event) => event._id) },
+  })
+    .select("sensorEventId status")
+    .lean();
+  const statuses = new Map(
+    linked.map((item) => [String(item.sensorEventId), item.status]),
+  );
+  res.json({
+    events: events.map((event) => ({
+      ...event,
+      incidentStatus: statuses.get(String(event._id)),
+    })),
+    model: modelInfo,
+  });
+});
+
+router.post("/:id/incident", roles("admin", "analyst"), async (req, res) => {
+  const { organizationId, userId } = req.user;
+  const event = await Event.findOne({ organizationId, _id: req.params.id });
+  if (!event)
+    return res.status(404).json({ message: "Sensor event not found" });
+  if (!event.assessment?.review || event.severity === "HIGH")
+    return res
+      .status(409)
+      .json({ message: "This event is not awaiting ML review" });
+  let incident;
+  try {
+    incident = await createIncident({
+      organizationId,
+      userId,
+      sensorEventId: event._id,
+      assessment: event.assessment.toObject(),
+      incidentType: "FLOW_REVIEW",
+      severity: "HIGH",
+      description: event.description + " · " + event.from + " → " + event.to,
+      responseAction: "Investigator requested review",
+    });
+  } catch (error) {
+    if (error.code === 11000)
+      return res.status(409).json({ message: "Incident already created" });
+    throw error;
+  }
+  await createLog({
+    organizationId,
+    userId,
+    action: "FLOW_REVIEW",
+    details: incident.id,
+  });
+  res.status(201).json({ incident });
 });
 router.post("/", roles("admin", "analyst"), async (req, res) => {
   const { organizationId, userId } = req.user;
@@ -89,14 +145,19 @@ router.post("/", roles("admin", "analyst"), async (req, res) => {
       .status(400)
       .json({ message: "Invalid Zeek connection or Suricata EVE alert" });
   let imported = 0;
+  let scored = 0;
+  let flagged = 0;
   for (const record of records) {
+    let event;
     try {
-      await Event.create({ ...record, organizationId });
+      event = await Event.create({ ...record, organizationId });
     } catch (error) {
       if (error.code === 11000) continue;
       throw error;
     }
     imported++;
+    if (record.assessment.version) scored++;
+    if (record.assessment.review) flagged++;
     const scope = { organizationId, userId };
     if (record.severity) {
       const description =
@@ -110,6 +171,8 @@ router.post("/", roles("admin", "analyst"), async (req, res) => {
       if (record.severity === "HIGH")
         await createIncident({
           ...scope,
+          sensorEventId: event._id,
+          assessment: record.assessment,
           incidentType: "SENSOR_ALERT",
           severity: record.severity,
           description,
@@ -122,6 +185,6 @@ router.post("/", roles("admin", "analyst"), async (req, res) => {
       details: record.source + " · " + record.description,
     });
   }
-  res.json({ imported, duplicates: rows.length - imported });
+  res.json({ imported, scored, flagged, duplicates: rows.length - imported });
 });
 export default router;

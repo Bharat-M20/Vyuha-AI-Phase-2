@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom";
+import FlowAssessment from "../Events/FlowAssessment";
 import Investigation from "./Investigation";
 import {useAuth} from "../../hooks/useAuth";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +23,9 @@ function IncidentsPage() {
   const socket = useSocket();
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const sensorId = params.get("sensor");
+  const [priority, setPriority] = useState(false);
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -79,7 +84,8 @@ function IncidentsPage() {
   }, [socket]);
 
   const filteredIncidents = useMemo(() => {
-    return incidents.filter((incident) => {
+    const matches = incidents.filter((incident) => {
+      if (sensorId && incident.sensorEventId !== sensorId) return false;
       const q = search.toLowerCase();
       const matchesSearch =
         !search ||
@@ -95,7 +101,12 @@ function IncidentsPage() {
 
       return matchesSearch && matchesSeverity && matchesStatus;
     });
-  }, [incidents, search, severityFilter, statusFilter]);
+    if (priority) {
+      const risk = item => item.assessment?.risk ?? ({ HIGH: 90, MEDIUM: 60, LOW: 30 }[item.severity] || 0);
+      matches.sort((a, b) => Number(b.status === "OPEN") - Number(a.status === "OPEN") || risk(b) - risk(a));
+    }
+    return matches;
+  }, [incidents, search, severityFilter, statusFilter, priority, sensorId]);
 
   const openIncidents = incidents.filter((i) => i.status === "OPEN").length;
   const highIncidents = incidents.filter(
@@ -110,8 +121,15 @@ function IncidentsPage() {
         <SectionHeader
           tag="Incident Response"
           title="Security Incidents & SOAR"
-          subtitle="Real-time incident investigation, automated mitigation runbooks, and audit logs."
+          subtitle="Investigate incidents, review sensor evidence and coordinate team responses."
           actions={
+            <>
+            <select aria-label="Incident order" value={priority ? "risk" : "time"}
+              onChange={event => setPriority(event.target.value === "risk")}
+              className="rounded-lg bg-slate-900 border border-slate-700 p-2 text-xs">
+              <option value="time">Newest first</option>
+              <option value="risk">Open by risk first</option>
+            </select>
             <Button
               variant="outline"
               size="sm"
@@ -121,6 +139,7 @@ function IncidentsPage() {
             >
               Refresh Incidents
             </Button>
+            </>
           }
         />
 
@@ -220,6 +239,7 @@ function IncidentsPage() {
             )}
           </div>
 
+          {sensorId && <button className="text-blue-300 text-sm hover:underline" onClick={()=>setParams({})}>Showing linked incident · Show all incidents</button>}
           <IncidentTable
             incidents={filteredIncidents}
             loading={loading}
@@ -290,7 +310,7 @@ function IncidentsPage() {
               </div>
 
               <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-400 block text-[10px]">Automated Mitigation</span>
+                <span className="text-slate-400 block text-[10px]">Response</span>
                 <span className="text-emerald-400 font-medium">
                   {selectedIncident.responseAction || "Policy Triggered"}
                 </span>
@@ -306,6 +326,12 @@ function IncidentsPage() {
               </div>
             </div>
 
+            {selectedIncident.assessment && (
+              <div className="rounded-lg p-3 bg-slate-900 border border-slate-800">
+                <p className="text-sm mb-1">Sensor risk · {selectedIncident.assessment.risk}/100</p>
+                <FlowAssessment assessment={selectedIncident.assessment}/>
+              </div>
+            )}
             <Investigation key={selectedIncident._id} incident={selectedIncident} editable={canResolve} refresh={fetchIncidents}/>
           </div>
         </Modal>

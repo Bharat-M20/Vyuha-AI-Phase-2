@@ -1,6 +1,6 @@
 # Vyuha AI · Phase 2
 
-A shared incident workspace built with React, Express, Socket.IO and MongoDB. The Python service provides a separate offline classifier benchmark and model inference API. Development takes place on `develop`.
+A shared incident workspace built with React, Express, Socket.IO and MongoDB. New sensor imports run through a versioned flow model inside Node. Python provides training, offline comparison and a separate optional inference API. Development takes place on `develop`.
 
 ## Run locally
 
@@ -55,14 +55,41 @@ The seven scenarios are brute force, port scan, DDoS, suspicious login, SQL inje
 
 Brute force sets five simulated failures and a lab lock for the selected target. **Reset lab state** clears only that target's simulated lock and attempts. It preserves alerts, incidents and history. Real account access, passwords and sessions are independent. The last 15 lab actions are shared across operators and refresh on reconnect.
 
-## Sensor events
+## Sensor events and live scoring
 
-Admins and analysts can import up to 100 records per batch under **Sensor events**. The UI accepts JSON arrays or newline-delimited JSON up to 95 KB. The API accepts one JSON object or an array at `POST /api/events` with a Bearer token.
+Admins and analysts can import up to 100 records per batch under [Sensor events](http://localhost:8080/events). Upload a JSON array or newline-delimited JSON up to 95 KB. The authenticated API accepts one JSON object or an array at `POST /api/events`. The server scores new records during ingestion and shares updates with the signed-in team. There is no background packet capture. No Python service, external API or extra download is needed for scoring.
 
-- Zeek connection JSON requires ts in Unix seconds, uid, id.orig_h and id.resp_h.
-- Suricata EVE alerts require event_type set to alert, timestamp, src_ip, dest_ip, alert.signature and alert.severity from 1 to 3. Severity 1 opens an incident. Other alert levels create alerts only.
+For a quick check in a **disposable test organization**, import [examples/zeek-review.json](examples/zeek-review.json). With flow-v1 expect three imported records, two scored and one flagged. The synthetic examples are stored as ordinary sensor records. Escalating one creates an operational incident. They have historical timestamps and can fall outside the latest 100 on busy teams.
 
-Use authorized records. The server stores a normalized subset and deduplicates it by organization. The latest 100 events appear by observation time. These are sensor findings, with no automatic ML inference or network containment. Imports write multiple documents without a transaction. Check for partial records if the database fails during an import.
+| Source | Required to import | Additional fields for scoring |
+| --- | --- | --- |
+| Zeek conn | ts (Unix seconds), uid, id.orig_h, id.resp_h | proto, duration (seconds), orig_pkts, resp_pkts, orig_ip_bytes, resp_ip_bytes |
+| Suricata EVE alert | event_type set to alert, timestamp, src_ip, dest_ip, alert.signature, alert.severity (1–3) | proto, flow.start (or flow.age in seconds if start is absent), flow.pkts_toserver, flow.pkts_toclient, flow.bytes_toserver, flow.bytes_toclient |
+
+Scoring supports TCP and UDP. It requires nonnegative measurements and at least one originating packet. For Suricata, elapsed time runs from flow.start to the alert timestamp. Missing measurements, an unsupported protocol or an unavailable model leave the record unscored with a reason. Prior records retain their original assessments. Reimporting an existing event skips it, even after a model change.
+
+- Open **Active model** to check the selected version, held-out results and class recall. Expand any scored row to see the six measured inputs. Scores are uncalibrated. A 100% score can occur in a pure training leaf and does not establish malicious activity.
+- **Awaiting review** shows flags at or above 95% without an incident. An admin or analyst can select **Open incident** after checking the underlying evidence. The server permits one incident per event, even during concurrent requests. Viewers can inspect results. Opening or resolving an incident does not block traffic.
+- Suricata alerts retain their original severity. Severity 1 opens an incident automatically even if the model score is low or missing. Other levels create alerts. Risk is the higher of the rounded score out of 100 and the sensor floor of 90, 60 or 30 for high, medium or low. Choose **Open by risk first** in Incidents to prioritize open work, using severity for incidents without a score.
+- Only import authorized logs. The latest 100 records appear by observation time. Events are deduplicated per organization. Alerts and incidents affect operational metrics. Writes span multiple documents without a transaction, so check for partial records after a database failure.
+
+### Model evidence and limits
+
+The bundled flow-v1 uses a binary decision tree for detection. At a score of 50% or above a second decision tree suggests an attack family. It weights samples by inverse square root of family frequency to emphasize rarer attacks. Both use depth 12, minimum leaf size 20 and seed 42. The family suggestion is independent of the higher review threshold.
+
+Using the UNSW-NB15 split described below, 143,229 TCP/UDP rows trained the trees. Removing 28,087 test rows that matched training inputs at float32 precision left 44,426 test flows. At the 95% review threshold, the detector flagged 8,300 attacks and 712 normal flows, missing 8,028 attacks. It cleared 27,386 normal flows. This is a review aid with limited coverage. Counters and direction conventions can differ across sensors and datasets. Validate locally before operational reliance.
+
+Compared with equal sample weights, family weighting increased Backdoor recall from 42.1% to 78.9% and Shellcode recall from 22.2% to 59.9%. Exploits recall fell from 91.0% to 78.3% and macro F1 fell from 41.10% to 40.91%. These results use the 50% classification cutoff. The six-input sensor model is separate from the 39-feature offline comparison.
+
+### Retrain, activate and roll back
+
+Use the Python benchmark environment and the two CSVs described below. From ai-service run the following command to create a new version. For custom labeled CSVs include proto (tcp or udp), dur in seconds, spkts, dpkts, sbytes, dbytes and attack_cat (Normal or a family name). Use independent training and evaluation captures with normal traffic and at least two attack families each. Choose an accurate dataset name.
+
+```sh
+python -m app.training.sensor datasets/UNSW_NB15_testing-set.csv datasets/UNSW_NB15_training-set.csv --version flow-v2 --dataset UNSW-NB15
+```
+
+The command writes a new JSON model to backend/src/modules/events/models and refuses to overwrite a version. It includes the trees, input hashes and aggregate evaluation metrics. Only use trusted, shareable model artifacts. The selected version applies to every organization. Review the metrics, then set FLOW_MODEL_VERSION=flow-v2 in the root .env and run `docker compose up --build -d` from the repository root. Check **Active model**. To roll back, select flow-v1 and restart with the same command. A missing or invalid selection disables scoring while imports continue.
 
 ## Offline classifier comparison
 
@@ -87,7 +114,7 @@ cd ai-service
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-benchmark.txt
-python -m unittest app.tests.test_phase2
+python -m unittest app.tests.test_phase2 app.tests.test_sensor
 ```
 
 On Windows PowerShell activate with `.\.venv\Scripts\Activate.ps1` after creating the environment. To reproduce the public results download the two split CSVs from the [Kaggle mirror](https://www.kaggle.com/datasets/mrwellsdavid/unsw-nb15) into ai-service/datasets. This mirror reverses the filenames relative to the published split sizes. Pass the 175,341-row file first. Compare SHA-256 values with backend/src/modules/dashboard/unsw-reference.json.
@@ -123,7 +150,7 @@ The existing training pipeline uses a stratified random split. Validate generali
 
 - In backend run `npm test` with an isolated local MongoDB instance. TEST_MONGO_URI defaults to mongodb://127.0.0.1:27017. Tests create and drop a unique temporary database.
 - In frontend/vyuha-ai run `npm run lint` and `npm run build`.
-- In ai-service run `python -m unittest app.tests.test_phase2`. Tests use synthetic data and model doubles. Install the benchmark dependencies to include the SHAP test.
+- In ai-service run `python -m unittest app.tests.test_phase2 app.tests.test_sensor`. Tests use synthetic data and model doubles. Install the benchmark dependencies to include the SHAP test.
 
 ## Deployment limits
 
@@ -131,7 +158,7 @@ Use one Node instance. Presence and socket revocation are local to that instance
 
 ### Browser smoke test
 
-Run this against a disposable local instance. The test registers an admin, analyst and viewer in separate browser contexts. It checks the live roster, simulates a lock for the viewer, verifies a reset by the analyst and checks that the viewer receives a note without editing access. It also verifies benchmark navigation, role restrictions, threshold controls, matrix display and JSON export. It leaves that organization and its test data in the local database.
+Run this against a disposable local instance. The test registers an admin, analyst and viewer in separate browser contexts. It checks the live roster, simulates a lock for the viewer, verifies a reset by the analyst and checks that the viewer receives a note without editing access. It also verifies benchmark navigation, role restrictions, threshold controls, matrix display, JSON export, scored log import and escalation to a linked incident. Use the default flow-v1 model for the test. It leaves that organization and its test data in the local database.
 
 ```sh
 python -m pip install playwright

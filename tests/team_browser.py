@@ -1,4 +1,5 @@
 """Run against a disposable local database. Creates a new organization and three users."""
+import json
 import os
 import re
 from uuid import uuid4
@@ -100,6 +101,27 @@ def test_team():
             navigate(analyst, "models")
             analyst.get_by_role("button", name="Gradient boosting", exact=True).click()
             analyst.get_by_text("Feature effects unavailable", exact=True).wait_for()
+            for page in (admin, analyst, viewer):
+                navigate(page, "events")
+                page.get_by_text(re.compile("Active model.*flow-v1")).wait_for()
+            record = {"uid": "flow-check", "ts": 1700000000, "id.orig_h": "192.0.2.1",
+                      "id.resp_h": "192.0.2.2", "proto": "tcp", "duration": 0.01,
+                      "orig_pkts": 1, "resp_pkts": 0, "orig_ip_bytes": 56, "resp_ip_bytes": 0}
+            admin.get_by_label("Sensor logs").set_input_files({
+                "name": "flows.json", "mimeType": "application/json",
+                "buffer": json.dumps([record]).encode(),
+            })
+            admin.get_by_role("button", name="Import records").click()
+            admin.get_by_text(re.compile("1 imported.*1 scored.*1 flagged")).wait_for()
+            viewer.get_by_text("Connection flow-check").wait_for()
+            assert viewer.get_by_role("button", name="Open incident").count() == 0
+            analyst.get_by_role("button", name="Awaiting review · 1").click()
+            analyst.get_by_role("button", name="Open incident").click()
+            viewer.get_by_role("link", name="Incident open").click()
+            viewer.get_by_label("Incident order").select_option("risk")
+            viewer.get_by_text("Risk 100/100 · flow-v1").wait_for()
+            viewer.get_by_title("Inspect Details").click()
+            viewer.get_by_role("dialog").get_by_text(re.compile("Suggested class Backdoor")).wait_for()
         finally:
             browser.close()
 

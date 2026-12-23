@@ -260,6 +260,50 @@ test(
     assert.equal((await request("events", analyst, records)).duplicates, 2);
     assert.equal((await request("events", other)).events.length, 0);
     assert.equal((await request("dashboard", owner)).metrics.activeThreats, 1);
+    const flow = {
+      ...records[0],
+      uid: "scored",
+      proto: "tcp",
+      duration: 0.01,
+      orig_pkts: 1,
+      resp_pkts: 0,
+      orig_ip_bytes: 56,
+      resp_ip_bytes: 0,
+      assessment: { risk: 0, review: false },
+    };
+    const imported = await request("events", analyst, [flow, flow]);
+    assert.deepEqual(imported, {
+      imported: 1,
+      duplicates: 1,
+      scored: 1,
+      flagged: 1,
+    });
+    const feed = await request("events", viewer);
+    assert.equal(feed.model.version, "flow-v1");
+    const flagged = feed.events.find((event) => event.assessment.review);
+    assert.equal(flagged.assessment.risk, 100);
+    assert.equal(flagged.assessment.label, "Backdoor");
+    assert.equal(
+      feed.events.find((e) => e.source === "Suricata").incidentStatus,
+      "OPEN",
+    );
+    const unscored = feed.events.find(
+      (e) => e.source === "Zeek" && e.assessment.reason,
+    );
+    await request("events/" + unscored._id + "/incident", owner, {}, 409);
+    const escalate = "events/" + flagged._id + "/incident";
+    await request(escalate, viewer, {}, 403);
+    await request(escalate, other, {}, 404);
+    const escalationStatuses = await Promise.all(
+      [owner, analyst].map((token) => request(escalate, token, {}, 0)),
+    );
+    assert.deepEqual(escalationStatuses.sort(), [201, 409]);
+    const linked = (await request("incidents", viewer)).incidents.filter(
+      (i) => i.sensorEventId === flagged._id,
+    );
+    assert.equal(linked.length, 1);
+    assert.deepEqual(linked[0].assessment, flagged.assessment);
+    assert.equal((await request("events", other)).events.length, 0);
     assert.deepEqual(leaked, []);
     const disconnect = once(clients[2], "disconnect");
     await request(

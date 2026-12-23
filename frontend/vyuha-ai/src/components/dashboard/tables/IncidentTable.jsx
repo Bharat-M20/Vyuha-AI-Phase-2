@@ -33,7 +33,7 @@ function IncidentTable({ incidents, loading, onResolve, onInspect }) {
               <th className="py-3.5 px-5">Incident Details</th>
               <th className="py-3.5 px-4 text-center">Severity</th>
               <th className="py-3.5 px-4 text-center">Status</th>
-              <th className="py-3.5 px-5">Automated Response</th>
+              <th className="py-3.5 px-5">Response</th>
               <th className="py-3.5 px-4 text-center">Timestamp</th>
               <th className="py-3.5 px-5 text-right">Actions</th>
             </tr>
@@ -63,6 +63,12 @@ function IncidentTable({ incidents, loading, onResolve, onInspect }) {
                         <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
                           {incident.description}
                         </p>
+                        {incident.assessment && (
+                          <p className="text-xs mt-1 text-sky-300">
+                            Risk {incident.assessment.risk}/100
+                            {incident.assessment.version && " · " + incident.assessment.version}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>

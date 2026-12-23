@@ -1,0 +1,33 @@
+[
+  {
+    "ts": 1700000002,
+    "uid": "sample-review",
+    "id.orig_h": "192.0.2.10",
+    "id.resp_h": "192.0.2.20",
+    "proto": "tcp",
+    "duration": 0.01,
+    "orig_pkts": 1,
+    "resp_pkts": 0,
+    "orig_ip_bytes": 56,
+    "resp_ip_bytes": 0
+  },
+  {
+    "ts": 1700000001,
+    "uid": "sample-low",
+    "id.orig_h": "192.0.2.11",
+    "id.resp_h": "192.0.2.21",
+    "proto": "tcp",
+    "duration": 3,
+    "orig_pkts": 8,
+    "resp_pkts": 10,
+    "orig_ip_bytes": 345,
+    "resp_ip_bytes": 4073
+  },
+  {
+    "ts": 1700000000,
+    "uid": "sample-incomplete",
+    "id.orig_h": "192.0.2.12",
+    "id.resp_h": "192.0.2.22",
+    "proto": "tcp"
+  }
+]
