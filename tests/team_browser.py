@@ -1,5 +1,6 @@
-"""Run against a disposable local database. Creates a new organization and two users."""
+"""Run against a disposable local database. Creates a new organization and three users."""
 import os
+import re
 from uuid import uuid4
 from playwright.sync_api import sync_playwright
 
@@ -47,10 +48,30 @@ def test_team():
             invitation = admin.locator("code").inner_text()
             viewer = register(browser, "Observer", "viewer-" + email, invitation)
             admin.get_by_text("2 members · 2 online").wait_for()
+            # Invite an analyst, then keep the lab open while they register.
+            admin.get_by_label("Teammate email").fill("analyst-" + email)
+            admin.get_by_label("Invitation role").select_option("analyst")
+            with admin.expect_response("**/api/auth/invite"):
+                admin.get_by_role("button", name="Generate code").click()
+            admin.get_by_text(invitation, exact=True).wait_for(state="hidden")
+            code = admin.locator("code").inner_text()
             navigate(viewer, "incidents")
             navigate(admin, "simulation")
+            admin.get_by_text("Lab active", exact=True).wait_for()
+            analyst = register(browser, "Investigator", "analyst-" + email, code)
+            navigate(analyst, "simulation")
+            admin.locator("#target option").filter(has_text="analyst-" + email).wait_for(state="attached")
+            for page in (admin, analyst):
+                dropdown = page.get_by_label("Team member or demo account")
+                dropdown.select_option(value=dropdown.locator("option").filter(has_text="viewer-" + email).get_attribute("value"))
+                assert dropdown.locator("option").count() == 4
             admin.get_by_role("button", name="Launch Simulation").click()
+            analyst.get_by_text("Lab locked", exact=True).wait_for()
+            analyst.get_by_role("button", name="Reset lab state").click()
+            admin.get_by_text("Lab active", exact=True).wait_for()
+            admin.locator("ol").get_by_text(re.compile("Reset lab state.*viewer-")).wait_for()
             viewer.get_by_title("Inspect Details").first.click()
+            viewer.get_by_role("dialog").get_by_text(re.compile("viewer-" + email)).wait_for()
             navigate(admin, "incidents")
             admin.get_by_title("Inspect Details").first.click()
             admin.get_by_label("Investigation note").fill("Check evidence")

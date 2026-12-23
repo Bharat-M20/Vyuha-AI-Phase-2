@@ -8,6 +8,7 @@ const incidentSchema = new mongoose.Schema(
       ref: "Organization",
     },
     isSimulated: { type: Boolean, default: false },
+    simulationTargetId: mongoose.ObjectId,
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

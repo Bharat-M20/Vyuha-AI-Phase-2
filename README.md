@@ -42,10 +42,18 @@ Open [the development app](http://localhost:5173/register). Vite proxies /api an
 1. Register with **Create organization**. You become the administrator of a new team, even if another organization has the same name.
 2. Open **Team**, enter a new email, select Analyst or Viewer, and generate a code. Share it privately. No email is sent. Each code works once, expires after 24 hours and is replaced if reissued.
 3. In separate browser profiles choose **Join with code** and register using the invited addresses. A single email supports one organization. Team lists members, presence and your sessions. Role changes and suspension revoke existing sessions.
-4. As an analyst open **Threat Simulation** and launch a scenario. Only the organization's synthetic lab account can be locked. Simulated records appear in the feeds with a Lab label and are excluded from operational metrics and reports.
+4. As an admin or analyst open **Threat Simulation**, select a teammate by email or use the demo account, then choose a scenario and click **Launch Simulation**. Simulated records appear in the feeds with a Lab label and are excluded from operational metrics and reports.
 5. Open **Incidents**, inspect the record, assign an investigator and add a note. Watch the update from another signed-in browser. Viewers can read. Analysts and admins can resolve. Conflicting assignments are rejected and simultaneous notes append independently.
 
 Passwords require 10 or more characters and at most 72 bytes. Five failed attempts lock the account for 15 minutes. Sessions last 24 hours and are stored per browser tab. Closing a tab removes its local token. Use logout or Team to revoke a session on the server.
+
+## Threat Simulation Lab
+
+The dropdown lists registered members of the current organization, including viewers, plus a demo account. If an email is missing, check **Team**. A pending invitation or an account created under a separate organization will not be listed.
+
+The seven scenarios are brute force, port scan, DDoS, suspicious login, SQL injection indicators, insider threat indicators and abnormal data transfer. Each creates one synthetic alert and one incident. The lab exercises team workflows without generating network traffic to targets or running ML inference.
+
+Brute force sets five simulated failures and a lab lock for the selected target. **Reset lab state** clears only that target's simulated lock and attempts. It preserves alerts, incidents and history. Real account access, passwords and sessions are independent. The last 15 lab actions are shared across operators and refresh on reconnect.
 
 ## Sensor events
 
@@ -95,7 +103,7 @@ Use one Node instance. Presence and socket revocation are local to that instance
 
 ### Browser smoke test
 
-Run this against a disposable local instance. The test registers two users in separate browser contexts, checks shared presence, runs a lab simulation and verifies that a viewer receives a note without editing access. It leaves that organization and its test data in the local database.
+Run this against a disposable local instance. The test registers an admin, analyst and viewer in separate browser contexts. It checks the live roster, simulates a lock for the viewer, verifies a reset by the analyst and checks that the viewer receives a note without editing access. It leaves that organization and its test data in the local database.
 
 ```sh
 python -m pip install playwright

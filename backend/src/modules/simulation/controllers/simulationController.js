@@ -1,33 +1,34 @@
-import {
-  labUser,
-  simulateBruteForceAttack,
-  simulatePortScan,
-  resetTestUser,
-} from "../services/simulationService.js";
+import { loadLab, runLab } from "../services/simulationService.js";
+import { scenarios } from "../services/scenarios.js";
 
 export async function getTestUsers(req, res) {
-  res.json({ success: true, users: [await labUser(req.user.organizationId)] });
+  const lab = await loadLab(req.user.organizationId);
+  res.json({ success: true, ...lab, scenarios });
 }
 
-function run(simulate) {
-  return async (req, res) => {
-    const { organizationId, userId } = req.user;
-    if (req.body?.targetUserId !== String(organizationId))
-      return res.status(404).json({ message: "Unknown lab account" });
-    try {
-      const result = await simulate({
-        organizationId,
-        userId,
-        ipAddress: req.ip,
+export async function runSimulation(req, res) {
+  const scenario =
+    req.params.scenario === "reset-user"
+      ? null
+      : scenarios.find((item) => item.id === req.params.scenario);
+  if (scenario === undefined)
+    return res.status(404).json({ message: "Unknown scenario" });
+  const result = await runLab(
+    req.user,
+    req.body?.targetUserId,
+    scenario,
+    req.ip,
+  );
+  if (!result)
+    return res
+      .status(404)
+      .json({ message: "Target unavailable in this organization." });
+  if (result.conflict)
+    return res
+      .status(409)
+      .json({
+        message:
+          "This target is already locked in the lab. Reset its lab state first.",
       });
-      res.json({ success: true, result });
-    } catch (error) {
-      if (error.message.includes("already locked"))
-        return res.status(409).json({ message: error.message });
-      throw error;
-    }
-  };
+  res.json({ success: true, result });
 }
-export const runBruteForceSimulation = run(simulateBruteForceAttack);
-export const runPortScanSimulation = run(simulatePortScan);
-export const runResetTestUser = run(resetTestUser);

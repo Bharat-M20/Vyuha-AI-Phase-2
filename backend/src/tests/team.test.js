@@ -160,6 +160,68 @@ test(
     assert.equal((await request("dashboard", other)).statistics.totalAlerts, 0);
     assert.equal((await request("alerts", other)).alerts.length, 0);
     assert.equal((await request("incidents", other)).incidents.length, 0);
+    // A simulation always targets a lab identity in the operator's organization.
+    const lab = () => request("simulation/users", analyst);
+    const member = { targetUserId: users[2].user.id };
+    const secondMember = { targetUserId: users[3].user.id };
+    const initial = await lab();
+    assert.equal(initial.users[0]._id, target.targetUserId);
+    assert.deepEqual(
+      initial.users.slice(1).map((u) => u.email),
+      users.slice(0, 5).map((u) => u.user.email),
+    );
+    assert.equal(initial.scenarios.length, 7);
+    await request("simulation/users", viewer, undefined, 403);
+    await request("simulation/reset-user", viewer, member, 403);
+    await request("simulation/bruteforce", other, member, 404);
+    await request("simulation/reset-user", other, member, 404);
+    await request("simulation/bruteforce", owner, { targetUserId: null }, 404);
+    await request("simulation/unknown", owner, member, 404);
+    const updates = clients.slice(0, 5).map((s) => once(s, "activity:created"));
+    const attempts = await Promise.all(
+      [owner, analyst].map((token) =>
+        request("simulation/bruteforce", token, member, 0),
+      ),
+    );
+    assert.deepEqual(attempts.sort(), [200, 409]);
+    for (const [event] of await Promise.all(updates)) {
+      assert.equal(event.simulationTargetId, member.targetUserId);
+      assert.equal(event.isSimulated, true);
+    }
+    const state = (data, who) =>
+      data.users.find((u) => u._id === who.targetUserId);
+    const locked = await lab();
+    assert.equal(state(locked, member).failedLoginAttempts, 5);
+    assert.equal(state(locked, secondMember).status, "active");
+    assert.equal(state(locked, target).status, "active");
+    // The real member can still use their existing token and sign in again.
+    await request("auth/profile", viewer);
+    await login(2);
+    for (const scenario of initial.scenarios.filter(
+      (s) => s.id !== "bruteforce",
+    )) {
+      const { result } = await request(
+        "simulation/" + scenario.id,
+        analyst,
+        member,
+      );
+      assert.equal(result.targetUser.status, "locked");
+      for (const record of [result.alert, result.incident]) {
+        assert.equal(record.isSimulated, true);
+        assert.equal(record.simulationTargetId, member.targetUserId);
+        assert.equal(record.userId, users[1].user.id);
+        assert.ok(record.description.includes(users[2].user.email));
+      }
+    }
+    await request("simulation/bruteforce", owner, secondMember);
+    await request("simulation/reset-user", analyst, member);
+    const after = await lab();
+    assert.equal(state(after, member).failedLoginAttempts, 0);
+    assert.equal(state(after, secondMember).status, "locked");
+    assert.equal(after.history[0].action, "TEST_ACCOUNT_RESET");
+    assert.equal((await request("simulation/users", other)).history.length, 0);
+    assert.equal((await request("dashboard", viewer)).statistics.labAlerts, 9);
+    assert.equal((await request("dashboard", viewer)).metrics.autoBlocked, 0);
     const records = [
       {
         uid: "C001",
@@ -215,7 +277,7 @@ test(
     await request("auth/profile", owner, undefined, 401);
     assert.equal(
       (await request("incidents", (await login(0)).token)).incidents.find(
-        (i) => i.isSimulated,
+        (i) => i._id === result.incident._id,
       ).status,
       "RESOLVED",
     );

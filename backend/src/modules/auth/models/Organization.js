@@ -33,6 +33,7 @@ const organizationSchema = new mongoose.Schema(
       default: ["*"],
     },
     labLocked: { type: Boolean, default: false },
+    labLockedMemberIds: [{ type: mongoose.ObjectId, ref: "User" }],
     policyConfig: {
       autoLockOnBruteForce: {
         type: Boolean,

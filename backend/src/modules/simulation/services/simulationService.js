@@ -1,256 +1,150 @@
+import mongoose from "mongoose";
 import Organization from "../../auth/models/Organization.js";
-
+import User from "../../auth/models/User.js";
+import ActivityLog from "../../logs/models/ActivityLog.js";
 import { createAlert } from "../../alerts/services/alertService.js";
 import { createIncident } from "../../incidents/services/incidentService.js";
 import { createLog } from "../../logs/services/logService.js";
 
-/*
-  ==========================================
-  BRUTE FORCE SIMULATION
-  ==========================================
-*/
-
-export const simulateBruteForceAttack = async ({
-  organizationId,
-  userId,
-  ipAddress,
-}) => {
-  const user = await labUser(organizationId);
-
-  if (
-    !(await Organization.findOneAndUpdate(
-      { _id: organizationId, labLocked: { $ne: true } },
-      { $set: { labLocked: true } },
-    ))
-  ) {
-    throw new Error("Target user account is already locked");
-  }
-
-  /*
-    Simulate five failed attempts.
-  */
-
-  user.failedLoginAttempts = 5;
-  user.status = "locked";
-
-  /*
-    Create HIGH security alert.
-  */
-
-  const alert = await createAlert({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    alertType: "BRUTE_FORCE_ATTEMPT",
-
-    severity: "HIGH",
-
-    description: `Simulated brute-force attack detected against ${user.email}`,
-  });
-
-  /*
-    Create security incident.
-  */
-
-  const incident = await createIncident({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    incidentType: "ACCOUNT_LOCKED",
-
-    severity: "HIGH",
-
-    description: `Account ${user.email} automatically locked after simulated brute-force activity`,
-
-    responseAction: "Account automatically locked by Vyuha AI",
-  });
-
-  /*
-    Activity log.
-  */
-
-  await createLog({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    action: "BRUTE_FORCE_SIMULATION",
-
-    ipAddress,
-
-    status: "SUCCESS",
-
-    details: `Operator simulated brute-force attack against ${user.email}`,
-  });
-
+// Preserve the original demo target id and any existing demo lock.
+function demo(organizationId) {
   return {
-    targetUser: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      status: user.status,
-    },
-
-    attack: {
-      type: "BRUTE_FORCE",
-      simulatedAttempts: 5,
-      detected: true,
-    },
-
-    response: {
-      alertCreated: Boolean(alert),
-      incidentCreated: Boolean(incident),
-      accountLocked: true,
-    },
-
-    alert,
-    incident,
-  };
-};
-
-/*
-  ==========================================
-  PORT SCAN SIMULATION
-  ==========================================
-*/
-
-export const simulatePortScan = async ({
-  organizationId,
-  userId,
-  ipAddress,
-}) => {
-  const user = await labUser(organizationId);
-
-  /*
-    Synthetic ports used for the simulation.
-
-    No real network traffic is generated.
-  */
-
-  const scannedPorts = [
-    21, 22, 23, 25, 53, 80, 110, 139, 443, 445, 3306, 5432, 8080,
-  ];
-
-  /*
-    Create HIGH security alert.
-  */
-
-  const alert = await createAlert({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    alertType: "PORT_SCAN_DETECTED",
-
-    severity: "HIGH",
-
-    description: `Simulated port scan detected against ${user.email}. ${scannedPorts.length} ports were probed: ${scannedPorts.join(", ")}`,
-  });
-
-  /*
-    Create reconnaissance incident.
-
-    We do NOT lock the account because
-    port scanning is reconnaissance activity,
-    not an authentication attack.
-  */
-
-  const incident = await createIncident({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    incidentType: "RECONNAISSANCE_ACTIVITY",
-
-    severity: "HIGH",
-
-    description: `Simulated port scanning activity detected against ${user.email}`,
-
-    responseAction: "Suspicious source activity flagged for monitoring",
-  });
-
-  /*
-    Activity log.
-  */
-
-  await createLog({
-    organizationId,
-    userId,
-    isSimulated: true,
-
-    action: "PORT_SCAN_SIMULATION",
-
-    ipAddress,
-
-    status: "SUCCESS",
-
-    details: `Operator simulated port scan against ${user.email}. Ports: ${scannedPorts.join(", ")}`,
-  });
-
-  return {
-    targetUser: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      status: user.status,
-    },
-
-    attack: {
-      type: "PORT_SCAN",
-      detected: true,
-      portsScanned: scannedPorts,
-      totalPorts: scannedPorts.length,
-    },
-
-    response: {
-      alertCreated: Boolean(alert),
-      incidentCreated: Boolean(incident),
-      accountLocked: false,
-      action: "Suspicious source activity flagged for monitoring",
-    },
-
-    alert,
-    incident,
-  };
-};
-export const resetTestUser = async ({ organizationId, userId }) => {
-  const user = await labUser(organizationId);
-
-  user.status = "active";
-  user.failedLoginAttempts = 0;
-
-  await Organization.updateOne(
-    { _id: organizationId },
-    { $set: { labLocked: user.status === "locked" } },
-  );
-
-  await createLog({
-    organizationId,
-    userId,
-    isSimulated: true,
-    action: "TEST_ACCOUNT_RESET",
-    status: "SUCCESS",
-    details: `Operator reset simulation account ${user.email}`,
-  });
-
-  return {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    status: user.status,
-    failedLoginAttempts: user.failedLoginAttempts,
-  };
-};
-export async function labUser(organizationId) {
-  const org = await Organization.findById(organizationId).select("labLocked");
-  return {
-    _id: org._id,
-    name: "Simulation only",
+    _id: organizationId,
+    name: "Demo account",
     email: "lab@example.invalid",
     role: "test",
-    status: org.labLocked ? "locked" : "active",
-    failedLoginAttempts: org.labLocked ? 5 : 0,
+  };
+}
+
+function withLabState(member, org) {
+  const locked =
+    member.role === "test"
+      ? org.labLocked
+      : org.labLockedMemberIds?.some((id) => id.equals(member._id));
+  return {
+    ...member,
+    status: locked ? "locked" : "active",
+    failedLoginAttempts: locked ? 5 : 0,
+  };
+}
+
+const labFields = "labLocked labLockedMemberIds";
+const memberFields = "name email role";
+
+export async function loadLab(organizationId) {
+  const [org, members, history] = await Promise.all([
+    Organization.findById(organizationId).select(labFields).lean(),
+    User.find({ organizationId })
+      .select(memberFields)
+      .sort({ name: 1, email: 1 })
+      .lean(),
+    ActivityLog.find({
+      organizationId,
+      isSimulated: true,
+      simulationTargetId: { $exists: true },
+    })
+      .select("createdAt action details simulationTargetId")
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(15)
+      .lean(),
+  ]);
+  return {
+    users: [demo(organizationId), ...members].map((member) =>
+      withLabState(member, org),
+    ),
+    history,
+  };
+}
+
+export async function runLab(
+  { organizationId, userId, name },
+  targetId,
+  scenario,
+  ipAddress,
+) {
+  if (typeof targetId !== "string" || !mongoose.isObjectIdOrHexString(targetId))
+    return null;
+  const isDemo = targetId === String(organizationId);
+  const member = isDemo
+    ? demo(organizationId)
+    : await User.findOne({ _id: targetId, organizationId })
+        .select(memberFields)
+        .lean();
+  if (!member) return null;
+
+  const reset = scenario === null;
+  const lock = scenario?.id === "bruteforce";
+  const filter = { _id: organizationId };
+  let org;
+  if (lock || reset) {
+    // Only the organization lab state changes. The conditional write admits
+    // one winner if two analysts try to lock the same target simultaneously.
+    if (lock) {
+      if (isDemo) filter.labLocked = { $ne: true };
+      else filter.labLockedMemberIds = { $ne: member._id };
+    }
+    const change = isDemo
+      ? { $set: { labLocked: lock } }
+      : { [lock ? "$addToSet" : "$pull"]: { labLockedMemberIds: member._id } };
+    org = await Organization.findOneAndUpdate(filter, change, {
+      returnDocument: "after",
+    })
+      .select(labFields)
+      .lean();
+    if (!org) return { conflict: true };
+  } else {
+    org = await Organization.findOne(filter).select(labFields).lean();
+  }
+
+  const { _id, ...state } = withLabState(member, org);
+  const targetUser = { id: _id, ...state };
+  const scope = {
+    organizationId,
+    userId,
+    isSimulated: true,
+    simulationTargetId: _id,
+  };
+  const activity = {
+    ...scope,
+    ipAddress,
+    action: reset ? "TEST_ACCOUNT_RESET" : scenario.type + "_SIMULATION",
+    details:
+      name +
+      " · " +
+      (reset ? "Reset lab state" : scenario.title) +
+      " · " +
+      member.email,
+  };
+  if (reset) {
+    await createLog(activity);
+    return targetUser;
+  }
+
+  const observation = {
+    ...scope,
+    severity: scenario.severity,
+    description: "Simulation · " + member.email + " · " + scenario.description,
+  };
+  const alert = await createAlert({
+    ...observation,
+    alertType: scenario.alertType,
+  });
+  const incident = await createIncident({
+    ...observation,
+    incidentType: scenario.incidentType,
+    responseAction: scenario.action,
+  });
+  await createLog(activity);
+  return {
+    targetUser,
+    attack: { type: scenario.type, ...(lock && { simulatedAttempts: 5 }) },
+    response: {
+      alertCreated: true,
+      incidentCreated: true,
+      accountLocked: state.status === "locked",
+      action: scenario.action,
+    },
+    alert,
+    incident,
   };
 }
