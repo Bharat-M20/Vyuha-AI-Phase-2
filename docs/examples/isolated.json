@@ -1,0 +1,8 @@
+[
+  {"source":"Analyst","sourceType":"user","target":"Lab PC","targetType":"host","kind":"authenticates","at":1700000000,"risk":0.1},
+  {"source":"Worker","sourceType":"process","target":"Lab PC","targetType":"host","kind":"executes","at":1700000030,"risk":0.1},
+  {"source":"Lab PC","sourceType":"host","target":"Storage","targetType":"server","kind":"connects","at":1700000060,"risk":0.3},
+  {"source":"Storage","sourceType":"server","target":"Archive","targetType":"asset","kind":"accesses","at":1700000090,"risk":0.2},
+  {"source":"Storage","sourceType":"server","target":"Documents","targetType":"service","kind":"serves","at":1700000120,"risk":0.1},
+  {"source":"192.0.2.10","sourceType":"ip","target":"Storage","targetType":"server","kind":"connects","at":1700000150,"risk":0.6}
+]

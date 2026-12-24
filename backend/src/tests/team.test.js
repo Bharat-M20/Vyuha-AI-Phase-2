@@ -326,7 +326,9 @@ test(
     }));
     assert.equal((await request("ingest", key, batch.reverse())).flagged, 1);
     assert.equal((await request("ingest", key, batch)).duplicates, 5);
-    const finding = (await request("events", viewer)).events.find(e => e.port === 8004);
+    const finding = (await request("events", viewer)).events.find(
+      (e) => e.port === 8004,
+    );
     assert.equal(finding.assessment.findings[0].technique, "T1046");
     assert.equal(finding.streamed, true);
     const { incident: correlated } = await request(
@@ -371,6 +373,75 @@ test(
     await request("events/collector", owner, undefined, 204, "DELETE");
     await request("ingest", key, batch, 401);
     assert.deepEqual(leaked, []);
+    await request("research/graph", viewer, undefined, 403);
+    await request("research/results", null, undefined, 401);
+    const demo = await request("research/graph?source=lab", analyst);
+    assert.equal(demo.lab, true);
+    assert.equal(demo.ranked.length, 3);
+    const before = await request("research/graph?source=lab&count=2", analyst);
+    assert.equal(before.explanation, undefined);
+    assert.equal(before.actual, undefined);
+    const snapshot = "research/graph?event=" + finding._id;
+    const evidence = await request(snapshot, analyst);
+    assert.equal(evidence.focus.flow.effects.length, 6);
+    assert.equal(evidence.lab, false);
+    await request(snapshot, other, undefined, 404);
+    const observation = {
+      source: "case",
+      target: "server",
+      sourceType: "user",
+      targetType: "host",
+      kind: "authenticates",
+      at: 1700010000,
+      risk: 0.5,
+    };
+    await request("research/observations", analyst, [observation], 201);
+    const cowrie = {
+      eventid: "cowrie.session.connect",
+      src_ip: "192.0.2.5",
+      timestamp: "2023-11-14T17:00:00Z",
+    };
+    await request("research/observations", analyst, [cowrie], 400);
+    await request(
+      "research/observations?source=isolated",
+      analyst,
+      [cowrie],
+      201,
+    );
+    const isolated = await request("research/graph?source=isolated", analyst);
+    assert.equal(isolated.edges.length, 1);
+    assert.equal(isolated.edges[0].kind, "decoy");
+    assert.equal(
+      (await request("research/graph?source=isolated", other)).edges.length,
+      0,
+    );
+    const data = await request("research/graph", analyst);
+    assert.ok(!data.edges.some((e) => e.kind === "decoy"));
+    assert.ok(data.nodes.some((n) => n.id === "user/case"));
+    assert.equal((await request("research/graph", other)).nodes.length, 0);
+    const intel = {
+      type: "bundle",
+      objects: [
+        {
+          type: "indicator",
+          pattern_type: "stix",
+          pattern: "[ipv4-addr:value = '192.0.2.3']",
+          valid_from: "2023-11-13T12:00:00Z",
+          labels: ["malicious"],
+          confidence: 85,
+        },
+      ],
+    };
+    await request("research/intelligence", analyst, intel, 403, "PUT");
+    await request("research/intelligence", owner, intel, 200, "PUT");
+    assert.equal(
+      (await request("research/intelligence", analyst)).items.length,
+      1,
+    );
+    assert.equal(
+      (await request("research/intelligence", other)).items.length,
+      0,
+    );
     const disconnect = once(clients[2], "disconnect");
     await request(
       "auth/team/" + users[2].user.id,

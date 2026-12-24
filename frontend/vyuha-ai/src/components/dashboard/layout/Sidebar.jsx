@@ -9,6 +9,7 @@ import {
   MdAssessment,
   MdScience,
   MdInsights,
+  MdHub,
   MdLogout,
   MdClose,
   MdSmartToy,
@@ -77,6 +78,11 @@ function Sidebar({ onCloseMobile }) {
                 name: "Security Reports",
                 path: "/reports",
                 icon: MdAssessment,
+              },
+              {
+                name: "Research lab",
+                path: "/research",
+                icon: MdHub,
               },
               {
                 name: "Model comparison",

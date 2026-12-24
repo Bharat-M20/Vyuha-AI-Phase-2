@@ -1,3 +1,4 @@
+import research from "./modules/research/routes.js";
 import { authenticateCollector } from "./modules/events/collector.js";
 import events, { ingest } from "./modules/events/events.js";
 import helmet from "helmet";
@@ -29,6 +30,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.post("/api/ingest", authenticateCollector, ingest);
 app.use("/api/events", auth, events);
+app.use("/api/research", research);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/alerts", alertRoutes);
 app.use("/api/incidents", incidentRoutes);

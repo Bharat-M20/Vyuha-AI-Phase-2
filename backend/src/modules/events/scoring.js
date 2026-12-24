@@ -163,3 +163,47 @@ export function assess(raw, record, model = active) {
     values,
   };
 }
+
+// Exact six-player interventional Shapley values, averaged over fixed synthetic
+// reference flows. Only the historical model that actually scored this event is used.
+export function explainFlow(assessment) {
+  if (!assessment?.values || !assessment.version) return null;
+  let model;
+  try {
+    model =
+      assessment.version === active?.version
+        ? active
+        : loadModel(assessment.version);
+  } catch {
+    return null;
+  }
+  const x = assessment.values;
+  const references = [
+    [0.2, 4, 4, 360, 800, 0],
+    [1, 8, 6, 680, 1200, 0],
+    [0.03, 1, 1, 80, 160, 1],
+    [2, 16, 15, 2000, 6000, 0],
+  ];
+  const coalition = Array.from({ length: 64 }, (_, mask) =>
+    references.reduce((sum, r) => {
+      const row = x.map((v, i) => (mask & (1 << i) ? v : r[i]));
+      return sum + predict(model.detector, row)[1] / references.length;
+    }, 0),
+  );
+  const effects = features
+    .map((name, i) => {
+      let delta = 0;
+      for (let mask = 0; mask < 64; mask++) {
+        const bit = 1 << i;
+        if (mask & bit) continue;
+        const size = mask.toString(2).split("1").length - 1;
+        delta +=
+          (coalition[mask | bit] - coalition[mask]) /
+          (6 * [1, 5, 10, 10, 5, 1][size]);
+      }
+      return { name, delta };
+    })
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  if (Math.abs(coalition[63] - assessment.score) > 1e-6) return null;
+  return { base: coalition[0], score: coalition[63], effects };
+}

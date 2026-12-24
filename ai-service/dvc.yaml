@@ -1,0 +1,26 @@
+stages:
+  detection:
+    cmd: >-
+      python -m research.detection datasets/tuesday.csv
+      --test "CICIDS2017 · DDoS" datasets/ddos.csv
+      --test "CICIDS2017 · PortScan" datasets/scan.csv
+      --test "CSE-CIC-IDS2018 · Feb 14" datasets/cse.csv
+      --output research-runs/transfer
+    deps:
+      - research/common.py
+      - research/detection.py
+      - requirements-research.txt
+      - datasets/tuesday.csv
+      - datasets/ddos.csv
+      - datasets/scan.csv
+      - datasets/cse.csv
+    outs:
+      - research-runs/transfer/detection.json
+  graph:
+    cmd: python -m research.graph --output research-runs/graph
+    deps:
+      - research/common.py
+      - research/graph.py
+      - requirements-research.txt
+    outs:
+      - research-runs/graph/graph.json

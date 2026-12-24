@@ -9,6 +9,7 @@ import RegisterPage from "../pages/Register/RegisterPage";
 import DashboardPage from "../pages/Dashboard/DashboardPage";
 import AlertsPage from "../pages/Alerts/AlertsPage";
 import IncidentsPage from "../pages/Incidents/IncidentsPage";
+const ResearchPage = lazy(() => import("../pages/Research/ResearchPage"));
 const ModelsPage = lazy(() => import("../pages/Models/ModelsPage"));
 const ReportsPage = lazy(() => import("../pages/Reports/ReportsPage"));
 import AIAnalystPage from "../pages/AIAnalyst/AIAnalystPage";
@@ -78,6 +79,11 @@ function AppRoutes() {
         }
       />
 
+      <Route path="/research" element={
+        <ProtectedRoute allowedRoles={["admin", "analyst"]}>
+          <Suspense fallback="Loading research…"><ResearchPage /></Suspense>
+        </ProtectedRoute>
+      } />
       <Route
         path="/models"
         element={

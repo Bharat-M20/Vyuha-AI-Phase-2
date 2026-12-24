@@ -1,0 +1,19 @@
+# Deliberately separate from the application, MongoDB and the host network.
+name: vyuha-isolated-lab
+services:
+  cowrie:
+    image: cowrie/cowrie@sha256:fc0be12a90824fbda8d0b943a1402f23f75c001371b71b4021d7eef5fdbdddb6
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    pids_limit: 64
+    mem_limit: 384m
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    volumes:
+      - lab-state:/cowrie/cowrie-git/var
+      - lab-config:/cowrie/cowrie-git/etc
+volumes:
+  lab-state:
+  lab-config:

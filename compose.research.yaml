@@ -1,0 +1,23 @@
+services:
+  app:
+    environment:
+      RESEARCH_EXPLAINER_URL: http://explainer:8000
+    networks: [default, explanations]
+  explainer:
+    build:
+      context: .
+      dockerfile: Dockerfile.research
+    networks: [explanations, cache]
+    environment:
+      RESEARCH_REDIS: redis://mask-cache:6379
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  mask-cache:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [cache]
+networks:
+  explanations:
+    internal: true
+  cache:
+    internal: true

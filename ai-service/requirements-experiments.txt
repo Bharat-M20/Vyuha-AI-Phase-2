@@ -1,0 +1,4 @@
+# Optional local tracking, tuning and data versioning
+optuna>=4,<5
+mlflow-skinny>=2.20,<3
+dvc>=3.60,<4

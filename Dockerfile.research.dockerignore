@@ -1,0 +1,10 @@
+**
+!ai-service/
+!ai-service/requirements-explainer.txt
+!ai-service/research/
+!ai-service/research/*.py
+!backend/
+!backend/src/
+!backend/src/modules/
+!backend/src/modules/research/
+!backend/src/modules/research/graph.json

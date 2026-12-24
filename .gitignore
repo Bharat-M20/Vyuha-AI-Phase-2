@@ -58,3 +58,6 @@ vyuha_backup/
 Thumbs.db
 Desktop.ini
 ai-service/saved_models/benchmark.json
+
+# Private research runs and local tracker
+ai-service/research-runs/

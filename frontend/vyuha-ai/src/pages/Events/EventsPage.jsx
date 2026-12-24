@@ -208,6 +208,7 @@ export default function EventsPage() {
               </code>
               <FlowAssessment assessment={item.assessment} />
               <Findings assessment={item.assessment} />
+              {canEdit && <Link to={"/research?event="+item._id} className="text-xs text-sky-300 hover:underline">Inspect graph evidence →</Link>}
               <Feedback
                 item={item}
                 labels={feed.labels}

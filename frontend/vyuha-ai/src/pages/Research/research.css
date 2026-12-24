@@ -1,0 +1,81 @@
+.research {
+  color: #d3deec;
+  font-size: 14px;
+}
+.research h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #f2f7ff;
+}
+.research .box {
+  min-width: 0;
+  border: 1px solid #233148;
+  background: #101828;
+  border-radius: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.research .box p {
+  font-size: 13px;
+  color: #a1b2c9;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.research .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #223148;
+  font-size: 13px;
+  padding: 10px 0;
+}
+.research button:not(:disabled),
+.research summary {
+  cursor: pointer;
+}
+.research select {
+  background: #111d31;
+  color: #dceafe;
+  border-radius: 8px;
+  border: 1px solid #314564;
+  padding: 8px;
+  max-width: 100%;
+}
+.research .candidate {
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+  padding: 11px;
+  border-radius: 9px;
+  border: 1px solid #29384c;
+}
+.research .candidate:hover,
+.research .candidate.chosen {
+  background: #102f49;
+  border-color: #2772a0;
+}
+.research table {
+  width: 100%;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.research td,
+.research th {
+  border-bottom: 1px solid #24314a;
+  padding: 11px 9px;
+}
+.research th {
+  color: #8da6c8;
+  font-weight: 500;
+}
+.research td:first-child,
+.research th:first-child {
+  text-align: left;
+}
+.research input[type="range"] {
+  accent-color: #38bdf8;
+  width: 100%;
+}

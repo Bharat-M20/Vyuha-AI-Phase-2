@@ -2,6 +2,15 @@
 
 A shared incident workspace built with React, Express, Socket.IO and MongoDB. New sensor imports run through a versioned flow model inside Node. Python provides training, offline comparison and a separate optional inference API. Development takes place on `develop`.
 
+## Research lab
+
+Administrators and analysts can open [Research lab](http://localhost:8080/research) after signing in. Replay a synthetic case, inspect evidence from a sensor event or linked incident, compare the measured experiments, explore the simulated decoy policy and review STIX indicator context. Imported data stays within its organization. Isolated observations have a separate graph.
+
+The normal build includes trained research artifacts. It preserves the deployed flow classifier. **The experimental flow detectors missed all retained scans at their test cutoff.** All rankings on imported data are exploratory. The decoy simulator has no control over infrastructure.
+
+- [Research report and paper draft](docs/RESEARCH.md) covers research questions, results and limitations.
+- [Demo and reproduction guide](docs/REPRODUCE.md) covers the observation schema, training, local explanation worker and isolated Cowrie lab.
+
 ## Run locally
 
 Use a fresh database for Phase 2. Legacy accounts and records without an organization are excluded. Do not point this build at the original project's database.

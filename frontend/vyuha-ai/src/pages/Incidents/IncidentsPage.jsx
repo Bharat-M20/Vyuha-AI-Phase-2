@@ -1,5 +1,5 @@
 import {Findings} from "../Events/Monitoring";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import FlowAssessment from "../Events/FlowAssessment";
 import Investigation from "./Investigation";
 import {useAuth} from "../../hooks/useAuth";
@@ -332,6 +332,7 @@ function IncidentsPage() {
                 <p className="text-sm mb-1">Sensor risk · {selectedIncident.assessment.risk}/100</p>
                 <FlowAssessment assessment={selectedIncident.assessment}/>
                 <Findings assessment={selectedIncident.assessment}/>
+                {canResolve && selectedIncident.sensorEventId && <Link className="block mt-2 text-blue-300 hover:underline" to={"/research?event="+selectedIncident.sensorEventId}>Inspect graph and feature evidence →</Link>}
               </div>
             )}
             <Investigation key={selectedIncident._id} incident={selectedIncident} editable={canResolve} refresh={fetchIncidents}/>
