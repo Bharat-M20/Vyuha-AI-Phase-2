@@ -23,9 +23,11 @@ app.use(
 );
 app.use(express.json());
 
-app.get("/", (req, res) => {
+app.get("/", (req, res, next) => {
+  if (process.env.SERVE_UI === "true") return next();
   res.send("Vyuha AI Backend Running");
 });
+
 
 app.use("/api/auth", authRoutes);
 app.post("/api/ingest", authenticateCollector, ingest);
