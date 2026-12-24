@@ -25,6 +25,7 @@ function IncidentsPage() {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [params, setParams] = useSearchParams();
+  const caseId = params.get("case");
   const sensorId = params.get("sensor");
   const [priority, setPriority] = useState(false);
   const [search, setSearch] = useState("");
@@ -86,6 +87,7 @@ function IncidentsPage() {
 
   const filteredIncidents = useMemo(() => {
     const matches = incidents.filter((incident) => {
+      if (caseId && incident._id !== caseId) return false;
       if (sensorId && incident.sensorEventId !== sensorId) return false;
       const q = search.toLowerCase();
       const matchesSearch =
@@ -107,7 +109,7 @@ function IncidentsPage() {
       matches.sort((a, b) => Number(b.status === "OPEN") - Number(a.status === "OPEN") || risk(b) - risk(a));
     }
     return matches;
-  }, [incidents, search, severityFilter, statusFilter, priority, sensorId]);
+  }, [incidents, search, severityFilter, statusFilter, priority, sensorId, caseId]);
 
   const openIncidents = incidents.filter((i) => i.status === "OPEN").length;
   const highIncidents = incidents.filter(
@@ -121,8 +123,8 @@ function IncidentsPage() {
         {/* Page Header */}
         <SectionHeader
           tag="Incident Response"
-          title="Security Incidents & SOAR"
-          subtitle="Investigate incidents, review sensor evidence and coordinate team responses."
+          title="Incidents"
+          subtitle="Open a case to check the evidence, see who owns it and review investigation notes."
           actions={
             <>
             <select aria-label="Incident order" value={priority ? "risk" : "time"}
@@ -240,7 +242,7 @@ function IncidentsPage() {
             )}
           </div>
 
-          {sensorId && <button className="text-blue-300 text-sm hover:underline" onClick={()=>setParams({})}>Showing linked incident · Show all incidents</button>}
+          {(sensorId || caseId) && <button className="text-blue-300 text-sm hover:underline" onClick={()=>setParams({})}>Showing linked incident · Show all incidents</button>}
           <IncidentTable
             incidents={filteredIncidents}
             loading={loading}

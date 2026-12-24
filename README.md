@@ -1,5 +1,7 @@
 # Vyuha AI · Phase 2
 
+[Dashboard and feature guide](docs/DASHBOARD.md)
+
 A shared incident workspace built with React, Express, Socket.IO and MongoDB. New sensor imports run through a versioned flow model inside Node. Python provides training, offline comparison and a separate optional inference API. Development takes place on `develop`.
 
 ## Research lab

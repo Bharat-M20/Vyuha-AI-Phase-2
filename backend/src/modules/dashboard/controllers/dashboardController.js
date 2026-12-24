@@ -17,7 +17,11 @@ async function distribution(Model, scope, field, defaults) {
 export async function getDashboard(req, res) {
   const org = { organizationId: req.user.organizationId };
   const live = { ...org, isSimulated: { $ne: true } };
+  const hour = 3600000;
+  const start = Math.floor(Date.now() / hour) * hour - 167 * hour;
   const [
+    history,
+    queue,
     totalUsers,
     autoBlocked,
     totalLogs,
@@ -27,6 +31,34 @@ export async function getDashboard(req, res) {
     incidentStatus,
     labAlerts,
   ] = await Promise.all([
+    ActivityLog.aggregate([
+      { $match: { ...live, createdAt: { $gte: new Date(start) } } },
+      {
+        $group: {
+          _id: {
+            $floor: {
+              $divide: [{ $subtract: ["$createdAt", new Date(start)] }, hour],
+            },
+          },
+          total: { $sum: 1 },
+          failed: { $sum: { $cond: [{ $eq: ["$status", "FAILED"] }, 1, 0] } },
+        },
+      },
+    ]),
+    Incident.aggregate([
+      { $match: { ...live, status: "OPEN" } },
+      {
+        $project: {
+          incidentType: 1,
+          severity: 1,
+          createdAt: 1,
+          assigneeId: 1,
+          priority: { $indexOfArray: [["HIGH", "MEDIUM", "LOW"], "$severity"] },
+        },
+      },
+      { $sort: { priority: 1, createdAt: -1 } },
+      { $limit: 5 },
+    ]),
     User.countDocuments(org),
     User.countDocuments({
       ...org,
@@ -61,7 +93,7 @@ export async function getDashboard(req, res) {
       totalIncidents: incidentStatus.OPEN + incidentStatus.RESOLVED,
     },
     metrics: { activeThreats, autoBlocked, eventsPerMinute },
-    analytics: { severityDistribution, incidentStatus },
+    analytics: { severityDistribution, incidentStatus, history, start, queue },
   });
 }
 

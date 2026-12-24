@@ -94,8 +94,8 @@ function ReportsPage() {
         {/* Page Header */}
         <SectionHeader
           tag="Security Reports"
-          title="Security & Compliance Reports"
-          subtitle="Generate automated compliance reports, threat evaluations, and AI classifier metrics."
+          title="Security reports"
+          subtitle="Review security activity and model performance before sharing a report with your team."
           actions={
             <Button
               variant="outline"

@@ -6,7 +6,12 @@ function CommandCenterLayout({ children }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#0b0f19] text-slate-100">
+    <div
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setMobileSidebarOpen(false);
+      }}
+      className="flex h-screen w-full overflow-hidden bg-[#0b0f19] text-slate-100"
+    >
       {/* Mobile Drawer Overlay */}
       {mobileSidebarOpen && (
         <div
@@ -16,14 +21,15 @@ function CommandCenterLayout({ children }) {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block h-screen w-64 shrink-0 overflow-hidden border-r border-slate-850 bg-[#0e1322]">
+      <aside className="hidden lg:block h-screen w-60 shrink-0 overflow-hidden border-r border-slate-800 bg-[#0e1322]">
         <Sidebar onCloseMobile={() => setMobileSidebarOpen(false)} />
       </aside>
 
       {/* Mobile Drawer Sidebar */}
       <aside
+        inert={!mobileSidebarOpen}
         className={`
-          fixed inset-y-0 left-0 z-50 w-64 transform bg-[#0e1322] border-r border-slate-800
+          fixed inset-y-0 left-0 z-50 w-60 transform bg-[#0e1322] border-r border-slate-800
           transition-transform duration-250 ease-in-out lg:hidden shadow-2xl
           ${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"}
         `}
@@ -35,7 +41,9 @@ function CommandCenterLayout({ children }) {
       <div className="flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-[#0b0f19]">
         {/* Navbar */}
         <header className="shrink-0 z-30">
-          <Navbar onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)} />
+          <Navbar
+            onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
+          />
         </header>
 
         {/* Scrollable Page Content */}

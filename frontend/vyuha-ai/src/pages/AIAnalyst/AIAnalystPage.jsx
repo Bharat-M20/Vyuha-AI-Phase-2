@@ -107,8 +107,8 @@ function AIAnalystPage() {
         {/* Page Header */}
         <SectionHeader
           tag="Investigation"
-          title="Security Copilot & AI Analyst"
-          subtitle="Contextual threat investigation, telemetry correlation, and incident mitigation advisory."
+          title="AI analyst"
+          subtitle="Ask about an alert or incident. Verify suggestions against the original evidence before acting."
           actions={
             <Badge
               text="Engine Online"

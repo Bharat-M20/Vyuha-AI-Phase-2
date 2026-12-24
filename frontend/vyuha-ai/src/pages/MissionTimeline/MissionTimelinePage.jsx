@@ -95,8 +95,8 @@ function MissionTimelinePage() {
         {/* Page Header */}
         <SectionHeader
           tag="Audit Trail"
-          title="Activity & Audit Log"
-          subtitle="Chronological log of authentications, detections, policy enforcement, and mitigation actions."
+          title="Activity timeline"
+          subtitle="Trace sign-ins, detections and team actions to understand what happened and when."
           actions={
             <Button
               variant="outline"

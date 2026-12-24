@@ -103,8 +103,8 @@ function AlertsPage() {
         {/* Page Header */}
         <SectionHeader
           tag="Detection Stream"
-          title="Alerts & Threat Intelligence"
-          subtitle="Real-time multi-class threat detections and anomaly signals requiring triage."
+          title="Alerts"
+          subtitle="Start with open, high-severity warnings. Inspect the details and check whether each alert came from a simulation."
           actions={
             <Button
               variant="outline"

@@ -96,6 +96,29 @@ export default function Experiments({ data }) {
     model = models[name];
   return (
     <div className="space-y-4">
+      <details className="box">
+        <summary className="cursor-pointer text-sky-300">
+          How to read these results
+        </summary>
+        <p>
+          <strong>Finding the next target.</strong> Top 1 counts how often the
+          first choice was correct. Recall@3 counts how often the target
+          appeared anywhere in the first three. A higher MRR means the correct
+          target usually appeared nearer the top.
+        </p>
+        <p>
+          <strong>Trusting a score.</strong> Lower Brier scores mean smaller
+          probability errors. Lower ECE means confidence more closely matched
+          actual accuracy across groups. Error AUC near 0.5 means confidence was
+          little help in spotting mistakes.
+        </p>
+        <p>
+          <strong>Detecting attacks.</strong> Precision asks how many flagged
+          flows were attacks. Recall asks how many attacks were caught. Check
+          both at the selected cutoff. A high PR AUC across cutoffs can still
+          hide poor recall at the current one.
+        </p>
+      </details>
       <section className="box">
         <h2>Next-target comparison · Synthetic lab</h2>
         <p>

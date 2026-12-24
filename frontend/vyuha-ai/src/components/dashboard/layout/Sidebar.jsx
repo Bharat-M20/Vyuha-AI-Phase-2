@@ -1,19 +1,6 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import {
-  MdGroups,
-  MdSensors,
-  MdDashboard,
-  MdSecurity,
-  MdWarningAmber,
-  MdHistory,
-  MdAssessment,
-  MdScience,
-  MdInsights,
-  MdHub,
-  MdLogout,
-  MdClose,
-  MdSmartToy,
-} from "react-icons/md";
+import { MdLogout, MdClose } from "react-icons/md";
+import { availableFeatures } from "./features";
 import { FaShieldAlt } from "react-icons/fa";
 import { useAuth } from "../../../hooks/useAuth";
 
@@ -26,80 +13,10 @@ function Sidebar({ onCloseMobile }) {
     navigate("/login", { replace: true });
   };
 
-  const navSections = [
-    {
-      label: "Operations",
-      items: [
-        {
-          name: "Sensor events", path: "/events", icon: MdSensors,
-        },
-        {
-          name: "Dashboard",
-          path: "/dashboard",
-          icon: MdDashboard,
-        },
-        {
-          name: "Alerts & Threats",
-          path: "/alerts",
-          icon: MdSecurity,
-        },
-        {
-          name: "Incidents",
-          path: "/incidents",
-          icon: MdWarningAmber,
-        },
-      ],
-    },
-    {
-      label: "Investigation",
-      items: [
-        {
-          name: "AI Security Analyst",
-          path: "/ai-analyst",
-          icon: MdSmartToy,
-          badge: "Copilot",
-        },
-        {
-          name: "Team", path: "/team", icon: MdGroups,
-        },
-        {
-          name: "Activity Timeline",
-          path: "/timeline",
-          icon: MdHistory,
-        },
-      ],
-    },
-    ...(["admin","analyst"].includes(role)
-      ? [
-          {
-            label: "Management",
-            items: [
-              {
-                name: "Security Reports",
-                path: "/reports",
-                icon: MdAssessment,
-              },
-              {
-                name: "Research lab",
-                path: "/research",
-                icon: MdHub,
-              },
-              {
-                name: "Model comparison",
-                path: "/models",
-                icon: MdInsights,
-              },
-              {
-                name: "Threat Simulation",
-                path: "/simulation",
-                icon: MdScience,
-                badge: "Lab",
-              },
-            ],
-          },
-        ]
-      : []),
-  ];
+  const features = availableFeatures(role);
+  const navSections = [...new Set(features.map((f) => f.group))].map(
+    (label) => ({ label, items: features.filter((f) => f.group === label) }),
+  );
 
   return (
     <div className="flex h-full flex-col justify-between bg-[#0e1322] select-none">
@@ -121,9 +38,7 @@ function Sidebar({ onCloseMobile }) {
                   SOC
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Threat Detection & Response
-              </p>
+              <p className="text-[11px] text-slate-400">Security operations</p>
             </div>
           </div>
 
@@ -140,7 +55,9 @@ function Sidebar({ onCloseMobile }) {
         </div>
 
         <div className="mx-3 mt-3 p-2 rounded-lg bg-slate-900 border border-slate-800">
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Organization</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">
+            Organization
+          </p>
           <p className="truncate text-sm">{profile?.organization}</p>
         </div>
 
@@ -148,7 +65,7 @@ function Sidebar({ onCloseMobile }) {
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-4">
           {navSections.map((section) => (
             <div key={section.label}>
-              <p className="px-2 mb-1.5 text-[11px] font-medium text-slate-400">
+              <p className="px-2 mb-1.5 text-[10px] uppercase tracking-[.15em] font-semibold text-slate-500">
                 {section.label}
               </p>
 
@@ -159,13 +76,14 @@ function Sidebar({ onCloseMobile }) {
                     <NavLink
                       key={item.name}
                       to={item.path}
+                      title={item.help}
                       onClick={() => onCloseMobile && onCloseMobile()}
                       className={({ isActive }) => `
                         group flex items-center justify-between px-2.5 py-2 rounded-lg
-                        text-xs font-medium transition-colors
+                        text-[13px] font-medium transition-colors
                         ${
                           isActive
-                            ? "bg-slate-800 text-white border border-slate-700/70 shadow-xs"
+                            ? "bg-blue-500/15 text-blue-200 border border-blue-500/20"
                             : "text-slate-400 hover:text-slate-200 hover:bg-slate-850 border border-transparent"
                         }
                       `}
@@ -183,21 +101,6 @@ function Sidebar({ onCloseMobile }) {
                             />
                             <span className="truncate">{item.name}</span>
                           </div>
-
-                          {item.badge && (
-                            <span
-                              className={`
-                                text-[10px] px-1.5 py-0.2 rounded font-medium
-                                ${
-                                  isActive
-                                    ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                                    : "bg-slate-800 text-slate-400 border border-slate-700/60"
-                                }
-                              `}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
                         </>
                       )}
                     </NavLink>
@@ -221,12 +124,14 @@ function Sidebar({ onCloseMobile }) {
                 {profile?.name || "Operator"}
               </p>
               <p className="text-[10px] text-slate-400 capitalize">
-                {role === "admin" ? "Administrator" : profile?.role === "viewer" ? "Viewer" : "SOC Analyst"}
+                {role === "admin"
+                  ? "Administrator"
+                  : profile?.role === "viewer"
+                    ? "Viewer"
+                    : "SOC Analyst"}
               </p>
             </div>
           </div>
-
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Online" />
         </div>
 
         <button

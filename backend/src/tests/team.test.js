@@ -170,6 +170,8 @@ test(
     const summary = await request("dashboard", viewer);
     assert.equal(summary.analytics.incidentStatus.RESOLVED, 0);
     assert.equal(summary.statistics.labAlerts, 1);
+    assert.deepEqual(summary.analytics.queue, []);
+    assert.equal(summary.analytics.history.reduce((sum,b)=>sum+b.total,0),summary.statistics.totalLogs);
     assert.equal(
       (await request("incidents", viewer)).incidents[0].status,
       "RESOLVED",
@@ -259,7 +261,10 @@ test(
     assert.equal((await request("events", analyst, records)).imported, 2);
     assert.equal((await request("events", analyst, records)).duplicates, 2);
     assert.equal((await request("events", other)).events.length, 0);
-    assert.equal((await request("dashboard", owner)).metrics.activeThreats, 1);
+    const updatedDashboard = await request("dashboard", owner);
+    assert.equal(updatedDashboard.metrics.activeThreats, 1);
+    assert.ok(updatedDashboard.analytics.queue.length);
+    assert.deepEqual((await request("dashboard", other)).analytics.queue, []);
     const flow = {
       ...records[0],
       uid: "scored",

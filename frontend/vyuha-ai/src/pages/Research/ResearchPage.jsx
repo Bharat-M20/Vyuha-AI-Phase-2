@@ -661,7 +661,7 @@ export default function ResearchPage() {
         <SectionHeader
           tag="Research lab"
           title="Threat progression"
-          subtitle="Inspect observed links, assess model uncertainty and compare isolated experiments."
+          subtitle="Replay a simulated case or select team observations. Choose a ranked target to highlight its earlier connections."
         />
         <nav
           aria-label="Research views"

@@ -5,11 +5,11 @@ import {
   MdAccessTime,
   MdMenu,
   MdSecurity,
-  MdSearch,
   MdOpenInNew,
   MdLogout,
   MdKeyboardArrowDown,
 } from "react-icons/md";
+import Finder from "./Finder";
 import Badge from "../../common/Badge";
 import { useAuth } from "../../../hooks/useAuth";
 import { useSocket } from "../../../hooks/useSocket";
@@ -51,9 +51,9 @@ function Navbar({ onToggleMobileSidebar }) {
     };
 
     fetchRecent();
-    const events = ["connect","alert:created","alert:resolved"];
-    events.forEach(event=>socket.on(event,fetchRecent));
-    return ()=>events.forEach(event=>socket.off(event,fetchRecent));
+    const events = ["connect", "alert:created", "alert:resolved"];
+    events.forEach((event) => socket.on(event, fetchRecent));
+    return () => events.forEach((event) => socket.off(event, fetchRecent));
   }, [socket]);
 
   // Click outside to close menus
@@ -107,45 +107,16 @@ function Navbar({ onToggleMobileSidebar }) {
           <MdMenu size={20} />
         </button>
 
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-sm font-semibold text-slate-100 truncate">
-            Vyuha Security
-          </span>
-          <span className="text-slate-600">/</span>
-          <span className="text-xs font-medium text-slate-400 truncate hidden sm:inline">
-            SOC Operations
-          </span>
-          <div className="hidden md:flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-medium">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span>{socket.connected ? "Connected" : "Reconnecting"}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Middle: Quick Search Trigger */}
-      <div className="hidden md:flex items-center flex-1 max-w-xs mx-4">
-        <button
-          type="button"
-          onClick={() => navigate("/alerts")}
-          className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700 transition text-xs"
-        >
-          <div className="flex items-center gap-2">
-            <MdSearch size={16} />
-            <span>Search telemetry, IPs, alerts...</span>
-          </div>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">
-            /
-          </kbd>
-        </button>
+        <Finder />
       </div>
 
       {/* Right Area: Posture, Clock, Notifications, User */}
       <div className="flex items-center gap-3 shrink-0">
-        {/* Threat Level */}
-        <div className="hidden lg:block">
-          <Badge text={unreadCount+" open alerts"} color="yellow" size="sm" />
-        </div>
-
+        <span
+          className={`hidden sm:flex items-center gap-2 text-xs ${socket.connected ? "text-teal-300" : "text-amber-300"}`}
+        >
+          ● {socket.connected ? "Connected" : "Reconnecting"}
+        </span>
         {/* Live Clock */}
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 font-mono bg-slate-900/50 px-2.5 py-1 rounded-md border border-slate-800">
           <MdAccessTime size={14} className="text-slate-400" />
@@ -172,13 +143,17 @@ function Navbar({ onToggleMobileSidebar }) {
 
           {/* Notifications Dropdown Window */}
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-[#131929] border border-slate-750 shadow-2xl z-50 overflow-hidden">
+            <div className="fixed right-3 top-14 w-[min(94vw,380px)] sm:absolute sm:top-auto sm:right-0 sm:mt-2 rounded-xl bg-[#131929] border border-slate-750 shadow-2xl z-50 overflow-hidden">
               <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-slate-200">
                     Security Alerts
                   </span>
-                  <Badge text={`${recentAlerts.length}`} color="blue" size="xs" />
+                  <Badge
+                    text={`${recentAlerts.length}`}
+                    color="blue"
+                    size="xs"
+                  />
                 </div>
                 <Link
                   to="/alerts"
@@ -211,6 +186,7 @@ function Navbar({ onToggleMobileSidebar }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs font-medium text-slate-200 truncate">
+                            {alert.isSimulated && "Lab · "}
                             {alert.alertType?.replaceAll("_", " ")}
                           </p>
                           <Badge
@@ -219,8 +195,8 @@ function Navbar({ onToggleMobileSidebar }) {
                               alert.severity === "HIGH"
                                 ? "red"
                                 : alert.severity === "MEDIUM"
-                                ? "yellow"
-                                : "green"
+                                  ? "yellow"
+                                  : "green"
                             }
                             size="xs"
                           />
@@ -260,21 +236,38 @@ function Navbar({ onToggleMobileSidebar }) {
                 {displayName}
               </span>
               <span className="text-[10px] text-slate-400 capitalize">
-                {rawRole === "admin" ? "Security Admin" : profile?.role === "viewer" ? "Viewer" : "SOC Analyst"}
+                {rawRole === "admin"
+                  ? "Security Admin"
+                  : profile?.role === "viewer"
+                    ? "Viewer"
+                    : "SOC Analyst"}
               </span>
             </div>
-            <MdKeyboardArrowDown size={16} className="text-slate-400 hidden sm:block" />
+            <MdKeyboardArrowDown
+              size={16}
+              className="text-slate-400 hidden sm:block"
+            />
           </button>
 
           {/* User Dropdown */}
           {showUserMenu && (
             <div className="absolute right-0 mt-2 w-56 rounded-xl bg-[#131929] border border-slate-750 shadow-2xl z-50 overflow-hidden py-1">
               <div className="px-4 py-3 border-b border-slate-800">
-                <p className="text-xs font-semibold text-slate-200">{displayName}</p>
-                <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
+                <p className="text-xs font-semibold text-slate-200">
+                  {displayName}
+                </p>
+                <p className="text-[11px] text-slate-400 truncate">
+                  {displayEmail}
+                </p>
                 <div className="mt-2">
                   <Badge
-                    text={rawRole === "admin" ? "Administrator" : profile?.role === "viewer" ? "Viewer" : "Analyst"}
+                    text={
+                      rawRole === "admin"
+                        ? "Administrator"
+                        : profile?.role === "viewer"
+                          ? "Viewer"
+                          : "Analyst"
+                    }
                     color={rawRole === "admin" ? "purple" : "blue"}
                     size="xs"
                   />
