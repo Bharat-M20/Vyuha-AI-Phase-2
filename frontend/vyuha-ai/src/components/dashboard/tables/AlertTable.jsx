@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Badge from "../../common/Badge";
 import Button from "../../common/Button";
 import { MdSecurity, MdCheckCircle, MdVisibility } from "react-icons/md";
@@ -70,9 +71,14 @@ function AlertTable({ alerts, loading, onResolve, onInspect }) {
                         <p className="font-semibold text-slate-100 truncate">
                           {alert.isSimulated && "Lab · "}{alert.alertType?.replaceAll("_", " ")}
                         </p>
-                        <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
+                        {alert.exercise ? <div className="mt-1 space-y-1 text-xs">
+                          <p className="break-all text-slate-300">{alert.exercise.target}</p>
+                          <p className="text-violet-300">{alert.exercise.title} · {alert.exercise.phase}</p>
+                          {alert.exercise.control && <p className="text-slate-400">{alert.exercise.control}</p>}
+                          <Link className="inline-block text-sky-300 hover:underline" to={"/incidents?case="+alert.exercise.caseId}>Open exercise case →</Link>
+                        </div> : <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
                           {alert.description}
-                        </p>
+                        </p>}
                       </div>
                     </div>
                   </td>

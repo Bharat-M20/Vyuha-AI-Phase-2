@@ -136,6 +136,30 @@ export default function SimulationPage() {
           </Button>
         }
       />
+      <section className="mb-5 rounded-xl border border-violet-400/30 bg-violet-500/10 p-4">
+        <h2 className="text-sm font-semibold text-violet-200">
+          Automatic response schedule
+        </h2>
+        <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            "Viewer notified",
+            "Containment",
+            "Recovery starts",
+            "Service restored",
+          ].map((step, i) => (
+            <div key={step} className="border-l-2 border-violet-400/60 pl-3">
+              <b className="text-base">
+                {["Launch", "15 sec", "60 sec", "120 sec"][i]}
+              </b>
+              <div className="text-xs text-slate-300">{step}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-300">
+          Choose a signed-in teammate to see the warning in their browser. You
+          can intervene at any stage.
+        </p>
+      </section>
       <div ref={monitor} className="scroll-mt-4">
         <ExerciseMonitor />
       </div>

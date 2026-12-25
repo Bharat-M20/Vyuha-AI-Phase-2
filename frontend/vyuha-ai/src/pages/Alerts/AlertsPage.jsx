@@ -67,11 +67,13 @@ function AlertsPage() {
     socket.on("connect", fetchAlerts);
     socket.on("alert:created", refreshAlerts);
     socket.on("alert:resolved", refreshAlerts);
+    socket.on("exercise:changed", refreshAlerts);
 
     return () => {
       socket.off("connect", fetchAlerts);
       socket.off("alert:created", refreshAlerts);
       socket.off("alert:resolved", refreshAlerts);
+    socket.off("exercise:changed", refreshAlerts);
     };
   }, [socket]);
 

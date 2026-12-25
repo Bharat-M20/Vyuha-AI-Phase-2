@@ -1,3 +1,4 @@
+import Training from "./Training";
 import { useEffect, useState } from "react";
 import CommandCenterLayout from "../../layouts/CommandCenterLayout";
 import SectionHeader from "../../components/common/SectionHeader";
@@ -66,7 +67,7 @@ function DashboardPage() {
         {/* Page Header */}
         <SectionHeader
           title="Security Overview"
-          subtitle={`Excludes simulations · ${updated ? "Updated " + updated.toLocaleTimeString() : "Waiting for data"}`}
+          subtitle={`Operational totals exclude simulations · ${updated ? "Updated " + updated.toLocaleTimeString() : "Waiting for data"}`}
           actions={
             <Button
               variant="outline"
@@ -80,6 +81,7 @@ function DashboardPage() {
           }
         />
 
+        <Training/>
         {error && (
           <p role="alert" className="text-amber-300">
             Unable to update.{" "}

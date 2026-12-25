@@ -26,7 +26,9 @@ def test_live_exercise():
             for page in [viewer, admin]:
                 page.on("pageerror", lambda err: errors.append(str(err)))
                 page.set_default_timeout(20000)
-            navigate(admin, "simulation")
+            navigate(admin, "dashboard")
+            admin.get_by_role("link", name="Start simulation", exact=True).click()
+            admin.get_by_text("Automatic response schedule", exact=True).wait_for()
             users = admin.get_by_label("Team member or demo account")
             users.select_option(
                 value=users.locator("option")
@@ -75,6 +77,16 @@ def test_live_exercise():
             admin.get_by_text("Unrecognized activity reported", exact=True).wait_for()
             admin.get_by_text("Emergency stop", exact=True).click()
             viewer.get_by_text("Suspicious login · Stopped", exact=True).wait_for()
+            navigate(admin, "dashboard")
+            center = admin.get_by_role("region", name="Simulation center")
+            center.get_by_text("Stopped", exact=True).wait_for()
+            if os.getenv("CENTER_PREVIEW"):
+                admin.screenshot(path=os.environ["CENTER_PREVIEW"])
+            navigate(admin, "alerts")
+            row = admin.get_by_role("row").filter(has_text="DDoS · Restored")
+            row.get_by_text(target, exact=True).wait_for()
+            row.get_by_text("Open exercise case", exact=False).click()
+            admin.wait_for_url("**/incidents?case=*")
             assert not errors, errors
         finally:
             browser.close()
