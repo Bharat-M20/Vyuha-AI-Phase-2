@@ -1,3 +1,4 @@
+import { ExerciseMonitor } from "./Exercise";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MdCheckCircle,
@@ -43,6 +44,7 @@ export default function SimulationPage() {
   const [pending, setPending] = useState("");
   const [loadError, setLoadError] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const monitor = useRef(null);
   const revision = useRef(0);
 
   // Socket notifications and a completed POST can refresh the same list.
@@ -67,11 +69,13 @@ export default function SimulationPage() {
     refresh();
     socket.on("connect", refresh);
     socket.on("team:updated", refresh);
+    socket.on("exercise:changed", refresh);
     socket.on("activity:created", onActivity);
     return () => {
       revision.current += 1;
       socket.off("connect", refresh);
       socket.off("team:updated", refresh);
+      socket.off("exercise:changed", refresh);
       socket.off("activity:created", onActivity);
     };
   }, [socket, refresh]);
@@ -88,6 +92,8 @@ export default function SimulationPage() {
     setPending(action);
     try {
       await api.post("/simulation/" + action, { targetUserId: targetId });
+      if (action !== "reset-user")
+        monitor.current?.scrollIntoView({ block: "start" });
       setFeedback({
         text:
           action === "reset-user"
@@ -130,6 +136,9 @@ export default function SimulationPage() {
           </Button>
         }
       />
+      <div ref={monitor} className="scroll-mt-4">
+        <ExerciseMonitor />
+      </div>
       {loadError && (
         <p role="alert" className="text-sm text-rose-300 mb-4">
           {loadError}
@@ -236,7 +245,13 @@ export default function SimulationPage() {
                     {scenario.description}
                   </p>
                   <p className="text-xs mt-3 text-blue-300">
-                    1 lab alert · 1 lab incident
+                    {scenario.effect} · Automatic recovery in 2 minutes
+                  </p>
+                  <p className="mt-2 text-xs text-slate-400">
+                    {scenario.standard}.{" "}
+                    {target?.role === "test"
+                      ? "Demo targets have no signed-in viewer. Select a teammate to send an in-app notice."
+                      : "The selected teammate receives a lab notice while signed in."}
                   </p>
                   {needsReset && (
                     <p className="text-xs text-amber-300 mt-3">

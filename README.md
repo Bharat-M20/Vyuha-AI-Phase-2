@@ -64,6 +64,8 @@ The dropdown lists registered members of the current organization, including vie
 
 The seven scenarios are brute force, port scan, DDoS, suspicious login, SQL injection indicators, insider threat indicators and abnormal data transfer. Each creates one synthetic alert and one incident. The lab exercises team workflows without generating network traffic to targets or running ML inference.
 
+[Run a two-browser exercise](docs/EXERCISES.md) to see the target notification, choose mitigation, time recovery, replay the incident and download a report. The active monitor and personal notices apply to new exercises. Automatic containment begins after 15 seconds and recovery completes after two minutes unless an operator intervenes.
+
 Brute force sets five simulated failures and a lab lock for the selected target. **Reset lab state** clears only that target's simulated lock and attempts. It preserves alerts, incidents and history. Real account access, passwords and sessions are independent. The last 15 lab actions are shared across operators and refresh on reconnect.
 
 ## Sensor events and live scoring

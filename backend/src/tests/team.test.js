@@ -1,3 +1,4 @@
+import { reconcile } from "../modules/simulation/services/exercises.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -171,7 +172,10 @@ test(
     assert.equal(summary.analytics.incidentStatus.RESOLVED, 0);
     assert.equal(summary.statistics.labAlerts, 1);
     assert.deepEqual(summary.analytics.queue, []);
-    assert.equal(summary.analytics.history.reduce((sum,b)=>sum+b.total,0),summary.statistics.totalLogs);
+    assert.equal(
+      summary.analytics.history.reduce((sum, b) => sum + b.total, 0),
+      summary.statistics.totalLogs,
+    );
     assert.equal(
       (await request("incidents", viewer)).incidents[0].status,
       "RESOLVED",
@@ -241,6 +245,58 @@ test(
     assert.equal((await request("simulation/users", other)).history.length, 0);
     assert.equal((await request("dashboard", viewer)).statistics.labAlerts, 9);
     assert.equal((await request("dashboard", viewer)).metrics.autoBlocked, 0);
+    const runs = async (token) =>
+      (await request("simulation/runs", token)).runs;
+    assert.equal((await runs(other)).length, 0);
+    const mine = await runs(viewer);
+    assert.equal(mine.length, 7);
+    assert.ok(mine.every((r) => r.simulationTargetId === member.targetUserId));
+    const ddos = mine.find((r) => r.exercise.plan.id === "ddos");
+    const runPath = "simulation/runs/" + ddos._id;
+    await request("simulation/ddos", owner, member, 409);
+    await request(runPath, viewer, { action: "stop", revision: 0 }, 403);
+    await request(runPath, other, { action: "recover", revision: 0 }, 404);
+    await request(
+      runPath,
+      analyst,
+      { action: "acknowledge", revision: 0 },
+      403,
+    );
+    const changed = once(clients[0], "exercise:changed");
+    await request(runPath, viewer, { action: "acknowledge", revision: 0 }, 204);
+    await changed;
+    await request(runPath, viewer, { action: "acknowledge", revision: 1 }, 409);
+    await request(runPath, owner, { action: "standard", revision: 0 }, 409);
+    const competing = await Promise.all(
+      [owner, analyst].map((token) =>
+        request(runPath, token, { action: "alternate", revision: 1 }, 0),
+      ),
+    );
+    assert.deepEqual(competing.sort(), [204, 409]);
+    await request(runPath, analyst, { action: "recover", revision: 2 }, 204);
+    const active = (await runs(viewer)).find((r) => r._id === ddos._id);
+    assert.equal(active.exercise.phase, "Recovering");
+    assert.equal(active.exercise.control, ddos.exercise.plan.alternate);
+    await request(runPath, owner, { action: "stop", revision: 3 }, 204);
+    assert.equal(
+      (await runs(viewer)).find((r) => r._id === ddos._id).exercise.phase,
+      "Stopped",
+    );
+    assert.equal(
+      (await request("alerts", viewer)).alerts.find(
+        (a) => a._id === ddos.exercise.alertId,
+      ).status,
+      "RESOLVED",
+    );
+    await reconcile(Date.now() + 180000);
+    assert.equal(state(await lab(), secondMember).status, "active");
+    assert.ok((await runs(owner)).every((r) => !r.exercise.active));
+    assert.ok(
+      (await request("alerts", owner)).alerts
+        .filter((a) => a.isSimulated)
+        .every((a) => a.status === "RESOLVED"),
+    );
+    await request("auth/profile", viewer);
     const records = [
       {
         uid: "C001",

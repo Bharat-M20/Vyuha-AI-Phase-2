@@ -1,3 +1,4 @@
+import {ExerciseRecord} from "../Simulation/Exercise";
 import {Findings} from "../Events/Monitoring";
 import { Link, useSearchParams } from "react-router-dom";
 import FlowAssessment from "../Events/FlowAssessment";
@@ -329,6 +330,7 @@ function IncidentsPage() {
               </div>
             </div>
 
+            {selectedIncident.exercise && <ExerciseRecord exercise={selectedIncident.exercise}/>}
             {selectedIncident.assessment && (
               <div className="rounded-lg p-3 bg-slate-900 border border-slate-800">
                 <p className="text-sm mb-1">Sensor risk · {selectedIncident.assessment.risk}/100</p>

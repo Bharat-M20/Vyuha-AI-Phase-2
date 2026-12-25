@@ -1,8 +1,11 @@
+import { TargetNotice } from "../pages/Simulation/Exercise";
+import { useLocation } from "react-router-dom";
 import { useState } from "react";
 import Sidebar from "../components/dashboard/layout/Sidebar";
 import Navbar from "../components/dashboard/layout/Navbar";
 
 function CommandCenterLayout({ children }) {
+  const location = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
@@ -46,6 +49,7 @@ function CommandCenterLayout({ children }) {
           />
         </header>
 
+        {location.pathname !== "/simulation" && <TargetNotice />}
         {/* Scrollable Page Content */}
         <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">{children}</div>

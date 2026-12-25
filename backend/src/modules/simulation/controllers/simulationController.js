@@ -24,11 +24,9 @@ export async function runSimulation(req, res) {
       .status(404)
       .json({ message: "Target unavailable in this organization." });
   if (result.conflict)
-    return res
-      .status(409)
-      .json({
-        message:
-          "This target is already locked in the lab. Reset its lab state first.",
-      });
+    return res.status(409).json({
+      message:
+        "This scenario is already running or the lab state changed. Check the monitor before retrying.",
+    });
   res.json({ success: true, result });
 }

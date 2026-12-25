@@ -16,6 +16,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo:27017/vyuha_ai_phase2
       JWT_SECRET: ${JWT_SECRET:?Supply a random JWT_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       FLOW_MODEL_VERSION: ${FLOW_MODEL_VERSION:-flow-v1}
       CLIENT_ORIGIN: http://localhost:8080
     ports:

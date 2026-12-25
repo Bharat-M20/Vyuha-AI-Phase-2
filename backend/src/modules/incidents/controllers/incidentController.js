@@ -1,3 +1,4 @@
+import { transition } from "../../simulation/services/exercises.js";
 import User from "../../auth/models/User.js";
 import { emitIncidentUpdated } from "../../../services/realtimeService.js";
 import Incident from "../models/Incident.js";
@@ -14,19 +15,30 @@ export async function getAllIncidents(req, res) {
 export async function resolveIncident(req, res) {
   const { organizationId, userId } = req.user;
   const query = { organizationId, _id: req.params.id };
+  const run = await Incident.findOne({
+    ...query,
+    isSimulated: true,
+    "exercise.active": true,
+  }).lean();
+  if (run) {
+    const incident = await transition(run, "resolve", req.user);
+    if (!incident)
+      return res
+        .status(409)
+        .json({ message: "Exercise changed. Refresh and retry." });
+    return res.json({ success: true, incident });
+  }
   const incident = await Incident.findOneAndUpdate(
-    { ...query, status: "OPEN" },
+    { ...query, status: "OPEN", "exercise.active": { $ne: true } },
     { $set: { status: "RESOLVED" } },
     { returnDocument: "after" },
   );
   if (!incident) {
     const exists = await Incident.exists(query);
-    return res
-      .status(exists ? 409 : 404)
-      .json({
-        success: false,
-        message: exists ? "Already resolved" : "Not found",
-      });
+    return res.status(exists ? 409 : 404).json({
+      success: false,
+      message: exists ? "Already resolved" : "Not found",
+    });
   }
   emitIncidentResolved(incident);
   await createLog({
@@ -75,12 +87,10 @@ export async function collaborate(req, res) {
     { returnDocument: "after" },
   );
   if (!incident)
-    return res
-      .status(409)
-      .json({
-        message:
-          "Incident unavailable, changed or at the note limit. Refresh and retry.",
-      });
+    return res.status(409).json({
+      message:
+        "Incident unavailable, changed or at the note limit. Refresh and retry.",
+    });
   emitIncidentUpdated(incident);
   await createLog({
     organizationId,

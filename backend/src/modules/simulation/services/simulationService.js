@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import Organization from "../../auth/models/Organization.js";
 import User from "../../auth/models/User.js";
 import ActivityLog from "../../logs/models/ActivityLog.js";
-import { createAlert } from "../../alerts/services/alertService.js";
+import Incident from "../../incidents/models/Incident.js";
+import { startExercise, notify, transition, ensureAlert } from "./exercises.js";
 import { createIncident } from "../../incidents/services/incidentService.js";
 import { createLog } from "../../logs/services/logService.js";
 
@@ -16,15 +17,15 @@ function demo(organizationId) {
   };
 }
 
-function withLabState(member, org) {
+function withLabState(member, org, current = false) {
   const locked =
     member.role === "test"
       ? org.labLocked
       : org.labLockedMemberIds?.some((id) => id.equals(member._id));
   return {
     ...member,
-    status: locked ? "locked" : "active",
-    failedLoginAttempts: locked ? 5 : 0,
+    status: current || locked ? "locked" : "active",
+    failedLoginAttempts: current || locked ? 5 : 0,
   };
 }
 
@@ -32,7 +33,7 @@ const labFields = "labLocked labLockedMemberIds";
 const memberFields = "name email role";
 
 export async function loadLab(organizationId) {
-  const [org, members, history] = await Promise.all([
+  const [org, members, history, locks] = await Promise.all([
     Organization.findById(organizationId).select(labFields).lean(),
     User.find({ organizationId })
       .select(memberFields)
@@ -47,10 +48,17 @@ export async function loadLab(organizationId) {
       .sort({ createdAt: -1, _id: -1 })
       .limit(15)
       .lean(),
+    Incident.distinct("simulationTargetId", {
+      organizationId,
+      isSimulated: true,
+      "exercise.active": true,
+      "exercise.plan.id": "bruteforce",
+    }),
   ]);
+  const locked = new Set(locks.map(String));
   return {
     users: [demo(organizationId), ...members].map((member) =>
-      withLabState(member, org),
+      withLabState(member, org, locked.has(String(member._id))),
     ),
     history,
   };
@@ -72,31 +80,39 @@ export async function runLab(
         .lean();
   if (!member) return null;
 
+  const startedAt = Date.now();
   const reset = scenario === null;
   const lock = scenario?.id === "bruteforce";
-  const filter = { _id: organizationId };
-  let org;
-  if (lock || reset) {
-    // Only the organization lab state changes. The conditional write admits
-    // one winner if two analysts try to lock the same target simultaneously.
-    if (lock) {
-      if (isDemo) filter.labLocked = { $ne: true };
-      else filter.labLockedMemberIds = { $ne: member._id };
-    }
-    const change = isDemo
-      ? { $set: { labLocked: lock } }
-      : { [lock ? "$addToSet" : "$pull"]: { labLockedMemberIds: member._id } };
-    org = await Organization.findOneAndUpdate(filter, change, {
-      returnDocument: "after",
-    })
-      .select(labFields)
-      .lean();
-    if (!org) return { conflict: true };
-  } else {
-    org = await Organization.findOne(filter).select(labFields).lean();
+  const lockFilter = {
+    organizationId,
+    isSimulated: true,
+    simulationTargetId: member._id,
+    "exercise.active": true,
+    "exercise.plan.id": "bruteforce",
+  };
+  const activeLock = await Incident.findOne(lockFilter).lean();
+  const org = reset
+    ? await Organization.findByIdAndUpdate(
+        organizationId,
+        isDemo
+          ? { $set: { labLocked: false } }
+          : { $pull: { labLockedMemberIds: member._id } },
+        { returnDocument: "after" },
+      )
+        .select(labFields)
+        .lean()
+    : await Organization.findById(organizationId).select(labFields).lean();
+  if (reset && activeLock) {
+    if (!(await transition(activeLock, "reset", { userId, name })))
+      return { conflict: true };
   }
-
-  const { _id, ...state } = withLabState(member, org);
+  if (lock && withLabState(member, org).status === "locked")
+    return { conflict: true };
+  const { _id, ...state } = withLabState(
+    member,
+    org,
+    lock || (!reset && activeLock),
+  );
   const targetUser = { id: _id, ...state };
   const scope = {
     organizationId,
@@ -125,15 +141,21 @@ export async function runLab(
     severity: scenario.severity,
     description: "Simulation · " + member.email + " · " + scenario.description,
   };
-  const alert = await createAlert({
-    ...observation,
-    alertType: scenario.alertType,
-  });
-  const incident = await createIncident({
-    ...observation,
-    incidentType: scenario.incidentType,
-    responseAction: scenario.action,
-  });
+  const alertId = new mongoose.Types.ObjectId();
+  let incident;
+  try {
+    incident = await createIncident({
+      ...observation,
+      incidentType: scenario.incidentType,
+      responseAction: scenario.action,
+      exercise: startExercise(scenario, member.email, name, alertId, startedAt),
+    });
+  } catch (error) {
+    if (error.code === 11000) return { conflict: true };
+    throw error;
+  }
+  const alert = await ensureAlert(incident);
+  notify(organizationId);
   await createLog(activity);
   return {
     targetUser,

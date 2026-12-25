@@ -1,3 +1,4 @@
+import {startClock} from "./modules/simulation/services/exercises.js";
 import express from "express";
 import {fileURLToPath} from "node:url";
 import mongoose from "mongoose";
@@ -19,5 +20,6 @@ if(process.env.SERVE_UI==="true"){
 }
 const server = http.createServer(app);
 attachSockets(server);
+startClock();
 const port = process.env.PORT || 5000;
 server.listen(port, () => console.log("Server running on port", port));

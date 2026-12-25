@@ -62,6 +62,35 @@ export async function investigationReport(req, res) {
     "",
     "EVIDENCE",
   ];
+  if (item.exercise) {
+    const x = item.exercise,
+      p = x.plan;
+    const elapsed = (at) =>
+      at == null ? "Not reached" : at - x.startedAt + " ms";
+    lines.push(
+      "LAB EXERCISE · " + clean(p.title) + " · " + x.phase,
+      "Target · " + clean(x.email),
+      "Training assumptions · " +
+        p.risk +
+        "/100 · Possible ATT&CK " +
+        p.technique,
+      "Before · " + p.baseline,
+      "Impact · " + p.effect + " · " + p.impact,
+      "Current state · " + (x.active ? p.effect : p.baseline),
+      "Control · " + (x.control ?? "Not applied"),
+      "Time to detection · " + elapsed(x.detectedAt),
+      "Time to containment · " + elapsed(x.containedAt),
+      "Time to restoration · " +
+        elapsed(x.phase === "Restored" ? x.endedAt : null),
+      "Recovery check · " + p.recovery,
+      "Simulated timings only. No live traffic or access changes.",
+      ...x.timeline.map(
+        (row) =>
+          when(row.at) + " · " + clean(row.actor) + " · " + clean(row.text),
+      ),
+      "",
+    );
+  }
   if (event)
     lines.push(
       when(event.observedAt) +
