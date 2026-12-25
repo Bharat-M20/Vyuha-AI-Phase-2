@@ -193,8 +193,23 @@ test(
       initial.users.slice(1).map((u) => u.email),
       users.slice(0, 5).map((u) => u.user.email),
     );
-    assert.equal(initial.scenarios.length, 7);
+    assert.equal(initial.scenarios.length, 9);
     await request("simulation/users", viewer, undefined, 403);
+    await request("simulation/validation", viewer, undefined, 403);
+    const validation = await request("simulation/validation", owner);
+    const vector = Object.fromEntries(
+      validation.features.map((f, i) => [f, validation.example[i]]),
+    );
+    await request("simulation/classify", viewer, vector, 403);
+    await request(
+      "simulation/classify",
+      owner,
+      { ...vector, label: "DDoS" },
+      400,
+    );
+    const scored = await request("simulation/classify", analyst, vector);
+    assert.equal(scored.version, validation.version);
+    assert.equal(scored.outputs.length, 6);
     await request("simulation/reset-user", viewer, member, 403);
     await request("simulation/bruteforce", other, member, 404);
     await request("simulation/reset-user", other, member, 404);
@@ -243,17 +258,19 @@ test(
     assert.equal(state(after, secondMember).status, "locked");
     assert.equal(after.history[0].action, "TEST_ACCOUNT_RESET");
     assert.equal((await request("simulation/users", other)).history.length, 0);
-    assert.equal((await request("dashboard", viewer)).statistics.labAlerts, 9);
+    assert.equal((await request("dashboard", viewer)).statistics.labAlerts, 11);
     assert.equal((await request("dashboard", viewer)).metrics.autoBlocked, 0);
     const runs = async (token) =>
       (await request("simulation/runs", token)).runs;
     assert.equal((await runs(other)).length, 0);
     const mine = await runs(viewer);
-    assert.equal(mine.length, 7);
+    assert.equal(mine.length, 9);
     assert.ok(mine.every((r) => r.simulationTargetId === member.targetUserId));
     const ddos = mine.find((r) => r.exercise.plan.id === "ddos");
     const runPath = "simulation/runs/" + ddos._id;
     await request("simulation/ddos", owner, member, 409);
+    assert.equal((await request(runPath + "/check", viewer)).offered, 12450);
+    await request(runPath + "/check", other, undefined, 404);
     await request(runPath, viewer, { action: "stop", revision: 0 }, 403);
     await request(runPath, other, { action: "recover", revision: 0 }, 404);
     await request(

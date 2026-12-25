@@ -62,7 +62,7 @@ Passwords require 10 or more characters and at most 72 bytes. Five failed attemp
 
 The dropdown lists registered members of the current organization, including viewers, plus a demo account. If an email is missing, check **Team**. A pending invitation or an account created under a separate organization will not be listed.
 
-The seven scenarios are brute force, port scan, DDoS, suspicious login, SQL injection indicators, insider threat indicators and abnormal data transfer. Each creates one synthetic alert and one incident. The lab exercises team workflows without generating network traffic to targets or running ML inference.
+The nine exercises cover brute force, port scan, DDoS, suspicious login, SQL injection indicators, insider threat indicators, abnormal data transfer, phishing and malware. Each creates one synthetic alert and incident. [Evaluator mode](docs/EVALUATION.md) compares rule-based lab controls with independent CICIDS2017 predictions for four supported scenarios. No exercise sends network traffic to a target.
 
 [Run a two-browser exercise](docs/EXERCISES.md) to see the target notification, choose mitigation, time recovery, replay the incident and download a report. The active monitor and personal notices apply to new exercises. Automatic containment begins after 15 seconds and recovery completes after two minutes unless an operator intervenes.
 

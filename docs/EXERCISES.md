@@ -1,6 +1,6 @@
 # Running a team exercise
 
-Use this with a Phase 2 administrator or analyst and a teammate in the same organization. Exercises create simulated incidents and alerts only. Real credentials, roles, network traffic, files and application performance are unchanged. All numbers on exercise cards are training values.
+Use this with a Phase 2 administrator or analyst and a teammate in the same organization. Exercises create simulated incidents and alerts only. Real credentials, roles, network traffic, files and application performance are unchanged. Control counts and timings are simulated. [Evaluator mode](EVALUATION.md) adds measured predictions on held-out records.
 
 ## Try DDoS in two browsers
 
@@ -18,14 +18,16 @@ The launcher and response controls are available to analysts and admins. A targe
 | Scenario | Practice effect | Default containment |
 |---|---|---|
 | Brute force | Five failed attempts, locked practice sign-in and verification prompt | Hold the lab lock and request a practice identity check |
-| DDoS | Availability begins at 42% with 12,450 requests/s, rises to 72% at containment and returns to 100% after recovery | Rate limit and filter simulated traffic |
+| DDoS | Availability begins at 6% with 12,450 requests/s, rises to 89% with the default cap and returns to 100% after recovery | Rate limit and filter simulated traffic |
 | Port scan | Unusual connection history | Block simulated source |
-| Suspicious login | Restricted practice session and identity prompt | Request sign-in verification |
+| Suspicious login | Restricted practice session and identity prompt | Revoke the unfamiliar lab session |
 | SQL injection indicators | Rejected sample form | Filter flagged lab requests |
 | Insider threat indicators | Restricted sample project | Restrict simulated project access |
 | Abnormal data transfer | Paused sample transfer | Suspend simulated transfer |
+| Phishing | Unverified sample in inbox | Move message to quarantine |
+| Malware | Flagged file in the lab inventory | Quarantine file |
 
-Practice checks display the current lab state locally. Acknowledgments and yes/no replies are recorded in the shared timeline. No one should enter a password or verification code for an exercise. Verification does not override containment.
+**Test service** and **Test control** request a fresh check of the server-side lab state. Acknowledgments and yes/no replies are recorded in the shared timeline. No one should enter a password or verification code for an exercise. Verification does not override containment.
 
 ## Timing and controls
 

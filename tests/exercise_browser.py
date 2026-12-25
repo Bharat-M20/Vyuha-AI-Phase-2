@@ -29,6 +29,13 @@ def test_live_exercise():
             navigate(admin, "dashboard")
             admin.get_by_role("link", name="Start simulation", exact=True).click()
             admin.get_by_text("Automatic response schedule", exact=True).wait_for()
+            admin.get_by_text("Model validation & blind prediction", exact=False).click()
+            if os.getenv("CONSOLE_PREVIEW"):
+                admin.set_viewport_size({"width": 1440, "height": 1850})
+            admin.get_by_text("Predict observation →", exact=True).click()
+            admin.get_by_text("User-supplied observation", exact=False).wait_for()
+            admin.get_by_text("Model validation & blind prediction", exact=False).click()
+            admin.get_by_role("button", name="Evaluator mode", exact=True).click()
             users = admin.get_by_label("Team member or demo account")
             users.select_option(
                 value=users.locator("option")
@@ -39,6 +46,10 @@ def test_live_exercise():
             admin.get_by_role("button", name="DDoS", exact=True).click()
             launch.click()
             viewer.get_by_text("Service degraded", exact=True).wait_for()
+            viewer.get_by_role("button", name="Test service").click()
+            viewer.get_by_text("Server check", exact=False).wait_for()
+            panel = admin.get_by_role("article", name="DDoS simulation")
+            panel.get_by_text("Model support for", exact=False).wait_for()
             assert viewer.get_by_text("Emergency stop", exact=True).count() == 0
             viewer.get_by_text("Acknowledge exercise", exact=True).click()
             admin.get_by_text("Warning acknowledged", exact=True).wait_for()
@@ -47,10 +58,11 @@ def test_live_exercise():
             admin.get_by_label("Mitigation strategy").select_option("alternate")
             admin.get_by_role("button", name="Mitigate", exact=True).click()
             viewer.get_by_text(re.compile("Applied.*scrubbing")).wait_for()
+            panel.get_by_text("11,850", exact=True).first.wait_for()
+            if os.getenv("CONSOLE_PREVIEW"):
+                panel.screenshot(path=os.environ["CONSOLE_PREVIEW"])
             viewer.get_by_text("Check lab service", exact=True).click()
-            viewer.get_by_text(
-                "Example service is handling fewer requests.", exact=True
-            ).wait_for()
+            viewer.get_by_role("status").filter(has_text="cap 600 req/s").wait_for()
             if os.getenv("EXERCISE_PREVIEW"):
                 viewer.screenshot(path=os.environ["EXERCISE_PREVIEW"])
             admin.get_by_text("Start recovery", exact=True).click()
@@ -68,6 +80,8 @@ def test_live_exercise():
             report = result.value.path().read_text()
             assert (
                 "DDoS · Restored" in report
+                and "CONTROL EVIDENCE" in report
+                and "CICIDS2017" in report
                 and "scrubbing" in report
                 and "Warning acknowledged" in report
             )

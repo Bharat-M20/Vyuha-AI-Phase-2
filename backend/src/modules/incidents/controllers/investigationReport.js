@@ -90,6 +90,59 @@ export async function investigationReport(req, res) {
       ),
       "",
     );
+    if (x.policy) {
+      const { policy: r, analysis: a } = x;
+      lines.push(
+        "CONTROL EVIDENCE · SIMULATED",
+        r.signal +
+          " · " +
+          r.observed +
+          " ≥ " +
+          r.threshold +
+          " " +
+          r.unit +
+          " · rule selected the playbook",
+        ...x.checks.map((c) =>
+          [
+            when(c.at),
+            c.phase,
+            c.control || "Initial policy",
+            c.state,
+            c.offered + " offered",
+            c.blocked + " blocked",
+            c.allowed + " allowed",
+            c.note,
+          ].join(" · "),
+        ),
+      );
+      if (a)
+        lines.push(
+          "CICIDS2017 · held-out flow replay · " + a.version,
+          "Expected " +
+            a.labels[a.expected] +
+            " · predicted " +
+            a.labels[a.winner] +
+            " · reference " +
+            (a.index + 1),
+          "Class order · " + a.labels.join(", "),
+          ...a.features.map(
+            (f, i) =>
+              f +
+              " = " +
+              a.raw[i] +
+              " · z = " +
+              a.z[i] +
+              " · median substitution delta = " +
+              a.effects[i],
+          ),
+          ...a.outputs.map(
+            (m) => m.name + " · " + m.scores.join(", ") + " · " + m.detail,
+          ),
+          "Uncalibrated mean · " + a.scores.join(", "),
+          "Separate isolation score · " + a.anomaly.score,
+        );
+      else lines.push("Rule only · no compatible flow model.");
+    }
   }
   if (event)
     lines.push(

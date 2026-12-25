@@ -1,0 +1,97 @@
+.proof {
+  border: 1px solid #314361;
+  background: #0d1628;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c4d1e6;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.proof b,
+.proof h4 {
+  color: #f1f5f9;
+}
+.proof summary {
+  cursor: pointer;
+  color: #b4dafa;
+  font-weight: 600;
+}
+.proof[open] > summary,
+.proof details[open] > summary {
+  margin-bottom: 12px;
+}
+.proof button,
+.proof a {
+  color: #7dd3fc;
+  cursor: pointer;
+  font-weight: 600;
+}
+.proof button:hover,
+.proof a:hover {
+  text-decoration: underline;
+}
+.proof select {
+  background: #182742;
+  border-radius: 6px;
+  padding: 4px 8px;
+  max-width: 100%;
+  color: white;
+}
+.proof table {
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.proof td,
+.proof th {
+  padding: 7px 10px;
+  border-bottom: 1px solid #293956;
+}
+.proof th {
+  color: #94a9c6;
+}
+.proof .well {
+  background: #142139;
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.meter {
+  display: grid;
+  grid-template-columns: minmax(90px, 35%) 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.meter > div {
+  background: #2b3b55;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 8px;
+  transition: width 0.35s;
+}
+.meter b {
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .proof {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .proof .well {
+    padding: 8px;
+  }
+  .meter {
+    gap: 4px;
+    font-size: 11px;
+  }
+}

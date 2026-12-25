@@ -1,3 +1,4 @@
+import { Validation } from "./Analysis";
 import { ExerciseMonitor } from "./Exercise";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -40,6 +41,7 @@ export default function SimulationPage() {
   const socket = useSocket();
   const [lab, setLab] = useState(null);
   const [targetId, setTargetId] = useState("");
+  const [demo, setDemo] = useState(false);
   const [scenarioId, setScenarioId] = useState("bruteforce");
   const [pending, setPending] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -136,6 +138,24 @@ export default function SimulationPage() {
           </Button>
         }
       />
+      <div className="mb-4 flex flex-wrap gap-2 items-center justify-between">
+        <h2 className="font-semibold">Response console</h2>
+        <button
+          aria-pressed={demo}
+          className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium"
+          onClick={() => setDemo(!demo)}
+        >
+          {demo ? "Exit evaluator mode" : "Evaluator mode"}
+        </button>
+      </div>
+      {demo && (
+        <p className="mb-3 text-sm text-sky-200">
+          Launch a scenario below. Compare the rule with the flow prediction,
+          test the control after 15 seconds, then open the case report in
+          exercise history.
+        </p>
+      )}
+      <Validation />
       <section className="mb-5 rounded-xl border border-violet-400/30 bg-violet-500/10 p-4">
         <h2 className="text-sm font-semibold text-violet-200">
           Automatic response schedule
@@ -161,7 +181,7 @@ export default function SimulationPage() {
         </p>
       </section>
       <div ref={monitor} className="scroll-mt-4">
-        <ExerciseMonitor />
+        <ExerciseMonitor demo={demo} />
       </div>
       {loadError && (
         <p role="alert" className="text-sm text-rose-300 mb-4">
@@ -267,6 +287,16 @@ export default function SimulationPage() {
                   </div>
                   <p className="text-slate-400 text-sm mt-2">
                     {scenario.description}
+                    <span className="block mt-2 text-sky-200">
+                      {[
+                        "ddos",
+                        "bruteforce",
+                        "port-scan",
+                        "sql-injection",
+                      ].includes(scenario.id)
+                        ? "Rule + CICIDS2017 flow replay"
+                        : "Rule-based exercise"}
+                    </span>
                   </p>
                   <p className="text-xs mt-3 text-blue-300">
                     {scenario.effect} · Automatic recovery in 2 minutes

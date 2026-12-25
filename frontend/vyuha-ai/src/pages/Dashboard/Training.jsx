@@ -73,7 +73,7 @@ export default function Training() {
           {!now
             ? "Checking exercises…"
             : operator
-              ? "Choose a teammate and one of seven scenarios. Track containment, recovery and reports here."
+              ? "Choose a teammate and one of nine scenarios. Track containment, recovery and reports here."
               : "When your team starts an exercise for you, you’ll see its progress here. Your real access stays unchanged."}
         </p>
       )}

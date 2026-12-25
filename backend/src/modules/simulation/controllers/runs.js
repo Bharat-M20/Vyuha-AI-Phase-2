@@ -1,3 +1,4 @@
+import { probe } from "../services/sandbox.js";
 import mongoose from "mongoose";
 import Incident from "../../incidents/models/Incident.js";
 import { transition } from "../services/exercises.js";
@@ -61,4 +62,20 @@ export async function act(req, res) {
       .status(409)
       .json({ message: "This exercise changed. Review its latest state." });
   res.sendStatus(204);
+}
+
+export async function check(req, res) {
+  const { organizationId, userId } = req.user;
+  if (!mongoose.isObjectIdOrHexString(req.params.id))
+    return res.sendStatus(400);
+  const scope = {
+    _id: req.params.id,
+    organizationId,
+    isSimulated: true,
+    "exercise.policy": { $exists: true },
+  };
+  if (!operator(req.user)) scope.simulationTargetId = userId;
+  const run = await Incident.findOne(scope).select("exercise").lean();
+  if (!run) return res.status(404).json({ message: "Exercise unavailable." });
+  res.set("Cache-Control", "no-store").json(probe(run.exercise, Date.now()));
 }

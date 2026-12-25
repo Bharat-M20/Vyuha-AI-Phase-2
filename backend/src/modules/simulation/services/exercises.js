@@ -1,3 +1,5 @@
+import { replay } from "../ml/predict.js";
+import { policy, capture } from "./sandbox.js";
 import Incident from "../../incidents/models/Incident.js";
 import Alert from "../../alerts/models/Alert.js";
 import { createLog } from "../../logs/services/logService.js";
@@ -10,8 +12,13 @@ import {
 import { getIO } from "../../../services/socketService.js";
 
 export function startExercise(plan, email, actor, alertId, startedAt) {
+  const analysis = replay(plan.id);
+  const rule = policy(plan.id);
   const at = Date.now();
-  return {
+  const x = {
+    policy: rule,
+    analysis,
+    checks: [],
     plan,
     email,
     alertId,
@@ -33,6 +40,8 @@ export function startExercise(plan, email, actor, alertId, startedAt) {
       },
     ],
   };
+  capture(x, at);
+  return x;
 }
 
 function record(x, at, actor, text) {
@@ -43,12 +52,14 @@ function contain(x, at, actor, strategy) {
   x.control = x.plan[strategy];
   x.phase = "Contained";
   x.nextAt = x.recoverAt;
+  capture(x, at);
   record(x, at, actor, x.control);
 }
 function recover(x, at, actor) {
   x.phase = "Recovering";
   x.recoverAt = at;
   x.nextAt = x.deadline;
+  capture(x, at);
   record(x, at, actor, "Recovery started");
 }
 function finish(x, at, actor, phase) {
@@ -57,6 +68,7 @@ function finish(x, at, actor, phase) {
   x.endedAt = at;
   delete x.nextAt;
   x.closeAlert = true;
+  capture(x, at);
   record(x, at, actor, phase + " · " + x.plan.baseline);
 }
 
@@ -104,6 +116,7 @@ export function apply(x, action, actor, now) {
       else {
         x.control = x.plan[action];
         x.nextAt = x.recoverAt;
+        capture(x, now);
         record(x, now, actor, "Confirmed control · " + x.control);
       }
       break;

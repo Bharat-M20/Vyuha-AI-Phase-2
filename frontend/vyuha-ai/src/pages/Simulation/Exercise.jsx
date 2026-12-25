@@ -1,3 +1,4 @@
+import { ControlPanel } from "./Analysis";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MdScience, MdOutlineTimer, MdClose } from "react-icons/md";
@@ -16,6 +17,8 @@ function clock(ms) {
 }
 
 const resources = {
+  phishing: ["Check lab inbox", "Message under review.", "Inbox clear."],
+  malware: ["Check lab endpoint", "File under review.", "Endpoint clean."],
   bruteforce: [
     "Lab sign-in",
     "Five unsuccessful attempts. The practice account is locked.",
@@ -72,7 +75,7 @@ function Practice({ x }) {
           role="status"
           className={x.active ? "text-amber-200" : "text-teal-200"}
         >
-          {x.active ? blocked : available}
+          {x.active ? (x.policy ? x.checks.at(-1).note : blocked) : available}
         </span>
       )}
     </div>
@@ -88,6 +91,13 @@ export function ExerciseRecord({ exercise: x }) {
         {!x.active ? " → " + x.plan.baseline : ""}
       </p>
       <p>{x.control || "No containment applied yet."}</p>
+      {x.policy && (
+        <p>
+          {x.policy.resource} · {x.checks.at(-1).state} ·{" "}
+          {Math.max(...x.checks.map((c) => c.blocked))} {x.policy.unit} blocked
+          at peak
+        </p>
+      )}
       {x.reply && <p>{x.reply}</p>}
       {x.active ? (
         <p className="text-xs text-slate-400">
@@ -124,20 +134,15 @@ function Progress({ x, now }) {
         ),
       )
     : Math.floor(progress * 100);
-  const availability = pending ? 42 : Math.round(72 + 28 * progress);
-  const traffic = pending ? 12450 : Math.round(3700 - 3300 * progress);
+
   return (
     <>
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <strong>{x.plan.effect}</strong>
-        {x.plan.id === "ddos" && (
-          <>
-            <span>
-              Availability <b>{availability}%</b>
-            </span>
-            <span>{traffic.toLocaleString()} requests/s</span>
-          </>
-        )}
+        <strong>
+          {x.policy && x.control
+            ? x.policy.resource + " · " + x.checks.at(-1).state
+            : x.plan.effect}
+        </strong>
         <span className="flex items-center gap-1 tabular-nums">
           <MdOutlineTimer />
           {now >= x.deadline
@@ -254,7 +259,7 @@ function Replay({ x }) {
   );
 }
 
-function Run({ item, now, reload, operator = false, dismiss }) {
+function Run({ item, now, reload, operator = false, demo = false, dismiss }) {
   const { profile } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -367,6 +372,7 @@ function Run({ item, now, reload, operator = false, dismiss }) {
           {button("stop", "Emergency stop", "dangerOutline")}
         </div>
       )}
+      {x.policy && <ControlPanel item={item} operator={operator} demo={demo} />}
       {operator && <Evidence x={x} />}
       {operator && !x.active && <Replay x={x} />}
       <div className="flex flex-wrap gap-3 items-center text-xs">
@@ -478,7 +484,7 @@ function Metrics({ history }) {
   );
 }
 
-export function ExerciseMonitor() {
+export function ExerciseMonitor({ demo }) {
   const { runs, now, reload, error } = useExercises();
   const active = runs.filter((r) => r.exercise.active);
   const history = runs.filter((r) => !r.exercise.active);
@@ -496,6 +502,7 @@ export function ExerciseMonitor() {
             <Run
               key={item._id}
               operator
+              demo={demo}
               item={item}
               now={now}
               reload={reload}
@@ -520,7 +527,7 @@ export function ExerciseMonitor() {
                 {item.exercise.phase} ·{" "}
                 {new Date(item.exercise.endedAt).toLocaleString()}
               </summary>
-              <Run operator item={item} now={now} reload={reload} />
+              <Run operator demo={demo} item={item} now={now} reload={reload} />
             </details>
           ))}
         </details>

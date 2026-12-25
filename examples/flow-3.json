@@ -1,0 +1,14 @@
+{
+  "Flow Duration": 8094056.0,
+  "Total Fwd Packets": 9.0,
+  "Total Backward Packets": 15.0,
+  "Total Length of Fwd Packets": 107.0,
+  "Total Length of Bwd Packets": 188.0,
+  "Fwd Packet Length Max": 23.0,
+  "Bwd Packet Length Max": 34.0,
+  "Flow IAT Max": 2988558.0,
+  "Fwd Header Length": 296.0,
+  "Bwd Header Length": 488.0,
+  "Packet Length Std": 12.64911064,
+  "Idle Max": 0.0
+}
